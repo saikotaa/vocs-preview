@@ -1,5 +1,9 @@
 # Getting started
 
+<AgentSetup />
+
+Or set it up by hand with the steps below.
+
 ## Requirements
 
 * A Vocs site built with pnpm. The defaults expect a `docs:build` script that writes to `docs/dist/public`; you can change both.
