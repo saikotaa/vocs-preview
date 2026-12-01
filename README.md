@@ -1,4 +1,9 @@
-# vocs-preview
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/vocs-preview-logo-on-dark.svg">
+    <img alt="vocs-preview" src=".github/assets/vocs-preview-logo-on-light.svg" height="56">
+  </picture>
+</p>
 
 A reusable GitHub Action that deploys a preview of your [Vocs](https://vocs.dev) docs for each pull request.
 
