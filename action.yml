@@ -1,8 +1,5 @@
 name: Vocs PR preview
-description: >
-  Build a Vocs site with a PR-scoped BASE_PATH, deploy it to
-  <preview-branch>/<umbrella-dir>/pr-<N>/, remove it when the PR closes,
-  and keep one sticky PR comment.
+description: Build a Vocs site and deploy a preview for each pull request to GitHub Pages, with a sticky PR comment.
 author: saikotaa
 branding:
   icon: eye
