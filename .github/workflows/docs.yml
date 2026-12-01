@@ -1,4 +1,4 @@
-name: Docs
+name: Docs - publish
 
 # Publishes the docs site to the root of gh-pages with this repo's own action.
 # With no pull request, the action publishes the main site and keeps the PR
