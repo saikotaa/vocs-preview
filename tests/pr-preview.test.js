@@ -694,3 +694,9 @@ test("README usage stays in sync with action.yml inputs", () => {
   assert.ok(inputs.length >= 6)
   for (const input of inputs) assert.ok(readme.includes(`\`${input}\``), `README documents ${input}`)
 })
+
+test("README has the same agent setup prompt as the docs", () => {
+  const prompt = readFileSync(new URL("../docs/agent-setup-prompt.md", import.meta.url), "utf8").trimEnd()
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8")
+  assert.ok(readme.includes("```text\n" + prompt + "\n```"), "README prompt matches docs/agent-setup-prompt.md")
+})

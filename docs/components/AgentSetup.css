@@ -1,0 +1,51 @@
+.agent-setup {
+  border: 1px solid var(--vocs-border-color-primary);
+  border-radius: 12px;
+  background: var(--vocs-background-color-surface);
+  padding: 16px 20px;
+  margin: 24px 0;
+}
+.agent-setup-row {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.agent-setup-row p {
+  margin: 4px 0 0;
+  opacity: 0.8;
+  font-size: 0.9em;
+}
+.agent-setup button {
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-weight: 500;
+  cursor: pointer;
+  background: var(--vocs-color-accent);
+  color: var(--vocs-color-accentInvert, #fff);
+}
+.agent-setup button:hover {
+  opacity: 0.9;
+}
+.agent-setup details {
+  margin-top: 12px;
+  font-size: 0.9em;
+}
+.agent-setup summary {
+  cursor: pointer;
+  opacity: 0.8;
+}
+.agent-setup pre {
+  margin-top: 8px;
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--vocs-border-color-code);
+  background: var(--vocs-background-color-code);
+  font-size: 0.85em;
+}

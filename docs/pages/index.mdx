@@ -3,6 +3,8 @@ title: vocs-preview
 description: A reusable GitHub Action that builds your Vocs docs and deploys a preview for every pull request to GitHub Pages.
 ---
 
+import { AgentSetup } from '../components/AgentSetup'
+
 # vocs-preview
 
 A reusable GitHub Action that builds your [Vocs](https://vocs.dev) docs and deploys a preview for every pull request to GitHub Pages.
@@ -26,6 +28,8 @@ jobs:
 ```
 
 Keep `closed` in the trigger types. That event is what removes the preview. Without `deployments: write`, the action logs a warning and skips the button.
+
+<AgentSetup />
 
 ## What you get
 
