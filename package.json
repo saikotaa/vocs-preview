@@ -1,0 +1,14 @@
+{
+  "name": "vocs-preview",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Reusable GitHub Action that deploys Vocs docs previews for pull requests.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test tests/pr-preview.test.js"
+  }
+}
