@@ -15,22 +15,23 @@ Besides `pnpm/action-setup` and `actions/setup-node` (used only to build), it us
 
 ## Set up with an agent
 
-Copy this prompt into Claude Code, Cursor, Codex or another coding agent, and run it in your repository. It adds both workflows and the base path, then opens a pull request.
+Paste this prompt into Claude Code, Cursor, Codex or another coding agent in your repository. It shows you a plan first, sets up both workflows and the base path, checks the build, and asks before it pushes.
 
 ```text
-Set up saikotaa/vocs-preview in this repository. It is a GitHub Action that builds a Vocs docs site, deploys a preview for each pull request to GitHub Pages, and publishes the main site on pushes to main. Docs: https://saikotaa.github.io/vocs-preview/
+Help me add PR previews to my Vocs docs with saikotaa/vocs-preview.
 
-1. Find the Vocs project: the folder with vocs.config.ts (or .tsx/.js) and its package.json. If it is not the repository root, pass `working-directory: <folder>` to every `uses: saikotaa/vocs-preview@v2` step below.
+It is a GitHub Action that builds a Vocs site, deploys a preview for each pull request to GitHub Pages under /<repo>/pr-preview/pr-<N>/, and publishes the main site on pushes to the default branch. Docs: https://saikotaa.github.io/vocs-preview/
 
-2. Check the build. The action installs with pnpm (`pnpm install --frozen-lockfile`), so a pnpm-lock.yaml must exist; if the repo uses another package manager, stop and tell me. It runs `pnpm run docs:build` and publishes `docs/dist/public` by default. If the build script or output folder differ, set `build-command` and `source-dir` (relative to working-directory).
+First, look at this repository and tell me your plan before you change anything:
+- Where the Vocs project is (vocs.config.*) and whether it uses pnpm with a lockfile. The action installs with pnpm. If the repo uses another package manager, stop and ask me.
+- The build script and its output folder. The defaults are `pnpm run docs:build` and `docs/dist/public`.
+- Any workflow that already deploys the docs, and whether the site uses a custom domain.
 
-3. In vocs.config.ts, read the base path from the environment. The action sets BASE_PATH to /<repo>/pr-preview/pr-<N> for a preview and /<repo> for the main site. Keep the rest of the config as it is:
+After I agree, make these changes on a new branch:
 
-   basePath: process.env.BASE_PATH ?? '/',
+1. In vocs.config, set `basePath: process.env.BASE_PATH ?? '/'`. The action sets BASE_PATH for each build. If there is already a basePath, keep its value as the fallback.
 
-   If the config already has a basePath, keep its value as the fallback after `??`.
-
-4. Create .github/workflows/docs-preview.yml:
+2. Add .github/workflows/docs-preview.yml:
 
    name: Docs preview
    on:
@@ -50,34 +51,13 @@ Set up saikotaa/vocs-preview in this repository. It is a GitHub Action that buil
          - uses: actions/checkout@v4
          - uses: saikotaa/vocs-preview@v2
 
-   Keep `closed` in the types: that event removes the preview.
+3. Add .github/workflows/docs.yml with the same steps, triggered on push to the default branch and workflow_dispatch, with only `contents: write` and a `docs-publish` concurrency group.
 
-5. Create .github/workflows/docs.yml to publish the main site:
+4. Only if needed, pass these inputs to both steps: `working-directory` for a project in a sub-folder, `build-command` and `source-dir` for a different build, and `base-path` for a custom domain (`/pr-preview/pr-${{ github.event.pull_request.number }}` for previews, `/` for the main site).
 
-   name: Docs
-   on:
-     push:
-       branches: [main]
-     workflow_dispatch:
-   permissions:
-     contents: write
-   concurrency:
-     group: docs-publish
-     cancel-in-progress: true
-   jobs:
-     publish:
-       runs-on: ubuntu-24.04
-       steps:
-         - uses: actions/checkout@v4
-         - uses: saikotaa/vocs-preview@v2
+Then check your work: run the docs build with BASE_PATH=/<repo>/pr-preview/pr-1 and confirm it passes and writes the output folder. Show me the diff.
 
-   Use the repository's default branch if it is not main. If a workflow already deploys the docs to GitHub Pages, show it to me and ask before replacing it.
-
-6. If the site uses a custom domain (a CNAME file or a custom domain in the Pages settings), add `base-path: /pr-preview/pr-${{ github.event.pull_request.number }}` to the preview step and `base-path: /` to the publish step.
-
-7. Run the docs build locally with BASE_PATH=/<repo>/pr-preview/pr-1 to check that it passes and writes to the source folder.
-
-8. Commit on a new branch and open a pull request. Then tell me to set Settings > Pages > Build and deployment > Source to "Deploy from a branch", with branch gh-pages and folder / (root). The action creates gh-pages on its first run. The preview link appears in a PR comment about a minute after the run ends.
+Ask me before you push, open a pull request, or replace an existing workflow. When the pull request is open, tell me to set Settings > Pages > Source to "Deploy from a branch", with branch gh-pages and folder / (root). The action creates that branch on its first run.
 ```
 
 ## Usage
