@@ -2,7 +2,7 @@ name: Vocs PR preview
 description: Build a Vocs site and deploy a preview for each pull request to GitHub Pages, with a sticky PR comment.
 author: saikotaa
 branding:
-  icon: eye
+  icon: git-pull-request
   color: purple
 
 inputs:

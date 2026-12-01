@@ -1,6 +1,6 @@
 {
   "name": "vocs-preview",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "description": "Reusable GitHub Action that builds and deploys Vocs docs previews for pull requests.",
   "license": "MIT",
