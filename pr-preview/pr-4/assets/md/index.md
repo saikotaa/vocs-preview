@@ -2,6 +2,8 @@
 
 A reusable GitHub Action that builds your [Vocs](https://vocs.dev) docs and deploys a preview for every pull request to GitHub Pages.
 
+<AgentSetup />
+
 ```yaml [.github/workflows/docs-preview.yml]
 on:
   pull_request:
@@ -21,8 +23,6 @@ jobs:
 ```
 
 Keep `closed` in the trigger types. That event is what removes the preview. Without `deployments: write`, the action logs a warning and skips the button.
-
-<AgentSetup />
 
 ## What you get
 
