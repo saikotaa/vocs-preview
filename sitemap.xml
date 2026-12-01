@@ -1,31 +1,31 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://saikotaa.github.io/</loc>
+    <loc>https://saikotaa.github.io/vocs-preview/</loc>
     <lastmod>2026-12-01</lastmod>
   </url>
   <url>
-    <loc>https://saikotaa.github.io/changelog</loc>
+    <loc>https://saikotaa.github.io/vocs-preview/changelog</loc>
     <lastmod>2026-12-01</lastmod>
   </url>
   <url>
-    <loc>https://saikotaa.github.io/configuration</loc>
+    <loc>https://saikotaa.github.io/vocs-preview/configuration</loc>
     <lastmod>2026-12-01</lastmod>
   </url>
   <url>
-    <loc>https://saikotaa.github.io/contributing</loc>
+    <loc>https://saikotaa.github.io/vocs-preview/contributing</loc>
     <lastmod>2026-12-01</lastmod>
   </url>
   <url>
-    <loc>https://saikotaa.github.io/getting-started</loc>
+    <loc>https://saikotaa.github.io/vocs-preview/getting-started</loc>
     <lastmod>2026-12-01</lastmod>
   </url>
   <url>
-    <loc>https://saikotaa.github.io/how-it-works</loc>
+    <loc>https://saikotaa.github.io/vocs-preview/how-it-works</loc>
     <lastmod>2026-12-01</lastmod>
   </url>
   <url>
-    <loc>https://saikotaa.github.io/troubleshooting</loc>
+    <loc>https://saikotaa.github.io/vocs-preview/troubleshooting</loc>
     <lastmod>2026-12-01</lastmod>
   </url>
 </urlset>

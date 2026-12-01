@@ -27,5 +27,5 @@ pnpm docs:dev
 
 1. Bump `version` in `package.json`: patch for fixes, minor for new backward-compatible features, major for breaking changes.
 2. Merge to `main`. The release workflow runs the tests, tags `vX.Y.Z`, moves the major tag (such as `v2`), and creates a GitHub release.
-3. The release workflow then rebuilds this site, so the [Changelog](/changelog) shows the new release.
+3. The release workflow then rebuilds this site, so the [Changelog](https://saikotaa.github.io/vocs-preview/changelog) shows the new release.
 4. To publish the version on the GitHub Marketplace, edit the release on GitHub and select **Publish this Action to the GitHub Marketplace**.
