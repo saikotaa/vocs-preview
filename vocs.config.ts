@@ -15,8 +15,8 @@ const absolutizeLinks = (markdown: string) =>
     .map((part, i) => (i % 2 === 1 ? part : part.replace(/\]\(\/(?!\/)/g, `](${site}/`)))
     .join('')
 
-// Canonical URL, og:url and the Google Search Console verification tag for
-// each page. Vocs serializes config functions and
+// Canonical URL, og:url, and the Google Search Console and Bing Webmaster
+// Tools verification tags for each page. Vocs serializes config functions and
 // runs them elsewhere, so the function can't close over `site`; it is embedded
 // in the function body instead.
 // eslint-disable-next-line no-new-func
@@ -25,8 +25,8 @@ const head = new Function(
   `const site = ${JSON.stringify(site)};
 const route = !path || path === '/' ? '/' : path.replace(/\\/$/, '');
 const url = route === '/' ? site + '/' : site + route;
-return { canonical: url, meta: { ogUrl: url, googleSiteVerification: 'jG6FsvpSwkxFGPRWJJd4m5c_EvaKV4tgNwO7c9gAItU' } };`,
-) as (path: string) => { canonical: string; meta: { ogUrl: string; googleSiteVerification: string } }
+return { canonical: url, meta: { ogUrl: url, googleSiteVerification: 'jG6FsvpSwkxFGPRWJJd4m5c_EvaKV4tgNwO7c9gAItU', 'msvalidate.01': '844C45EBBCA5768A3CA2DA1246309477' } };`,
+) as (path: string) => { canonical: string; meta: { ogUrl: string; googleSiteVerification: string; 'msvalidate.01': string } }
 
 export default defineConfig({
   title: 'vocs-preview',
