@@ -37,6 +37,8 @@ jobs:
 
 Keep `closed` in the trigger types. That event is what removes the preview. Without `deployments: write`, the action logs a warning and skips the button.
 
+<AgentSetup />
+
 ## What you get
 
 * **A preview per pull request** at `https://<owner>.github.io/<repo>/pr-preview/pr-<N>/`, rebuilt on every push.
@@ -74,6 +76,10 @@ On a custom domain, set the `base-path` input to match where Pages serves the si
 <!-- Source: /getting-started -->
 
 # Getting started
+
+<AgentSetup />
+
+Or set it up by hand with the steps below.
 
 ## Requirements
 

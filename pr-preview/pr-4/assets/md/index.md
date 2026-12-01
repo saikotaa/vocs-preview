@@ -22,6 +22,8 @@ jobs:
 
 Keep `closed` in the trigger types. That event is what removes the preview. Without `deployments: write`, the action logs a warning and skips the button.
 
+<AgentSetup />
+
 ## What you get
 
 * **A preview per pull request** at `https://<owner>.github.io/<repo>/pr-preview/pr-<N>/`, rebuilt on every push.
