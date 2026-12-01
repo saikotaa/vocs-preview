@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "files": {
+    "/changelog.md": "91aaee056b73b0d0bac862fbb26b0d985d4856ae4fa594efa956ba39f8d31327",
+    "/configuration.md": "d5dd1a2cbc5e99a2f0c709036aac193a7434dc355a599745c732d87b39859df2",
+    "/contributing.md": "ad27c384724537f1a4325629c097303c39345ea51692a8e84890983cbdf04118",
+    "/faq.md": "e02060ee588111c69c7b57a3e000e7439d4b8a3d44449d1137e535315f5d7751",
+    "/getting-started.md": "4dec89b81da31f40e6544d699df4e08dc265f10a815d339edd7307ed693aadc8",
+    "/how-it-works.md": "9dea1bcdd70a9b40584c529436f4f8270dffa2c9526d1f86bb6bec57b783ec2b",
+    "/index.md": "fbe89f6579121e868993287ad515b1bbd1c0d9187f0227793dadd473846e9300",
+    "/llms-full.txt": "44c912f80ef46d0996dcd0b25fc7e24b472bc7f46b9525cfc15eda874f17416c",
+    "/llms.txt": "55e498745f0a245b8838f0aa670eab87d9ea627dcdfba4ff8cb21e82856c7a55",
+    "/troubleshooting.md": "af7b2ea1b490b0d8ee5e31d71dcd9379a6262d30b20ee1fdd26747a3ca5ec054"
+  }
+}
