@@ -40,6 +40,8 @@ jobs:
       - uses: saikotaa/vocs-preview@v2
 ```
 
+Run the same step on pushes to `main` to publish your main docs site. With no pull request, it builds with `BASE_PATH=/<repo>` and replaces the root of `gh-pages`, keeping the PR previews.
+
 By default it runs `pnpm run docs:build` and publishes `docs/dist/public`. Change these with `build-command` and `source-dir`.
 
 Read `BASE_PATH` in `vocs.config.ts`, so links and assets resolve inside the preview folder:
@@ -72,8 +74,8 @@ Previews from forks do not work: a `pull_request` run from a fork gets a read-on
 | `source-dir` | `docs/dist/public` | Built output, relative to `working-directory`. |
 | `preview-branch` | `gh-pages` | Branch that GitHub Pages serves from. |
 | `umbrella-dir` | `pr-preview` | Folder on the preview branch that holds the PR previews. |
-| `base-path` | `/<repo>/<umbrella-dir>/pr-<N>` | `BASE_PATH` for the build. Set it when you serve Pages from a custom domain. |
-| `action` | `auto` | `deploy`, `remove`, or `auto`. `auto` removes the preview when the PR closes and deploys otherwise. |
+| `base-path` | `/<repo>/<umbrella-dir>/pr-<N>`, or `/<repo>` for the main site | `BASE_PATH` for the build. Set it when you serve Pages from a custom domain. |
+| `action` | `auto` | `deploy`, `remove`, `publish`, or `auto`. `auto` removes the preview when the PR closes, publishes the main site when there is no PR (such as a push to `main`), and deploys a preview otherwise. |
 | `comment` | `true` | Post and update one sticky PR comment with the preview link. |
 | `deployment` | `true` | Record a GitHub deployment for each PR, in an environment named `<umbrella-dir>/pr-<N>`. Needs `deployments: write`. Without that permission, the action logs a warning and carries on. |
 | `token` | `github.token` | Token for the build and the PR comment. It needs `pull-requests: write`. |
@@ -83,7 +85,7 @@ Previews from forks do not work: a `pull_request` run from a fork gets a read-on
 | Output | Description |
 | --- | --- |
 | `preview-url` | URL the preview is served at. |
-| `deployment-action` | What ran: `deploy` or `remove`. |
+| `deployment-action` | What ran: `deploy`, `remove` or `publish`. |
 | `base-path` | `BASE_PATH` the site was built with. |
 
 ## How it works

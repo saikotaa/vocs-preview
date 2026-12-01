@@ -104,9 +104,15 @@ describe("resolveMode", () => {
     assert.equal(resolveMode({ ...env, INPUT_BASE_PATH: "/pr-preview/pr-42" }).basePath, "/pr-preview/pr-42")
   })
 
+  test("publishes the main site when there is no pull request", () => {
+    assert.deepEqual(resolveMode({ GITHUB_REPOSITORY: "acme/docs" }), { action: "publish", basePath: "/docs" })
+    assert.deepEqual(resolveMode({ GITHUB_REPOSITORY: "acme/docs", INPUT_BASE_PATH: "/" }), { action: "publish", basePath: "/" })
+    assert.equal(resolveMode({ ...env, INPUT_ACTION: "publish" }).basePath, "/docs")
+  })
+
   test("validates like resolveConfig", () => {
     assert.throws(() => resolveMode({ ...env, INPUT_ACTION: "ship" }), /unknown action/)
-    assert.throws(() => resolveMode({ ...env, PR_NUMBER: "" }), /invalid PR_NUMBER/)
+    assert.throws(() => resolveMode({ ...env, INPUT_ACTION: "deploy", PR_NUMBER: "" }), /invalid PR_NUMBER/)
     assert.throws(() => resolveMode({ ...env, INPUT_UMBRELLA_DIR: "../x" }), /invalid umbrella-dir/)
   })
 
@@ -161,13 +167,23 @@ describe("resolveConfig", () => {
     assert.equal(cfg.apiUrl, "https://ghe.example.com/api/v3")
   })
 
+  test("publish targets the branch root and the site URL", () => {
+    const cfg = resolveConfig({ INPUT_SOURCE_DIR: site(), GITHUB_REPOSITORY: "acme/docs", GITHUB_SHA: "feedface" })
+    assert.equal(cfg.action, "publish")
+    assert.equal(cfg.pr, null)
+    assert.equal(cfg.dir, ".")
+    assert.equal(cfg.sha, "feedface")
+    assert.equal(cfg.url, "https://acme.github.io/docs/")
+    assert.throws(() => resolveConfig({ GITHUB_REPOSITORY: "acme/docs", GITHUB_SHA: "feedface" }), /source-dir "" does not exist/)
+  })
+
   test("rejects an unknown action", () => {
     assert.throws(() => resolveConfig({ ...base(), INPUT_ACTION: "ship" }), /unknown action "ship"/)
   })
 
   test("rejects a bad PR number", () => {
     for (const PR_NUMBER of [undefined, "", "0", "-3", "1.5", "abc"]) {
-      assert.throws(() => resolveConfig({ ...base(), PR_NUMBER }), /invalid PR_NUMBER/)
+      assert.throws(() => resolveConfig({ ...base(), INPUT_ACTION: "deploy", PR_NUMBER }), /invalid PR_NUMBER/)
     }
   })
 
@@ -219,6 +235,33 @@ describe("deployOrRemove", () => {
     const third = await deployOrRemove(cfgFor({ sourceDir: site }), { cwd: checkout })
     assert.equal(third.changed, false)
     assert.match(third.message, /already up to date/)
+  })
+
+  test("publish replaces the site but keeps PR previews and CNAME", async () => {
+    const { origin, checkout } = setupRepo()
+    await deployOrRemove(cfgFor(), { cwd: checkout })
+
+    // A custom domain and a stale page from an older build of the site.
+    const other = scratch("other")
+    git(["clone", "--quiet", "--branch", "gh-pages", origin, other])
+    writeFileSync(join(other, "CNAME"), "docs.example.com\n")
+    writeFileSync(join(other, "old.html"), "<h1>old</h1>\n")
+    git(["add", "."], other)
+    git([...gitUser, "commit", "--quiet", "-m", "domain"], other)
+    git(["push", "--quiet", "origin", "gh-pages"], other)
+
+    const site = scratch("main-site")
+    writeFileSync(join(site, "index.html"), "<h1>main v2</h1>\n")
+    const publish = { ...cfgFor({ sourceDir: site }), action: "publish", dir: ".", pr: null, sha: "feedfacefeedface" }
+    const result = await deployOrRemove(publish, { cwd: checkout })
+    assert.equal(result.changed, true)
+    assert.equal(result.message, "Publish site from feedfac")
+    assert.deepEqual(filesOn(origin), [".nojekyll", "CNAME", "index.html", "pr-preview/pr-1/assets/app.js", "pr-preview/pr-1/index.html"])
+    assert.equal(git(["show", "gh-pages:index.html"], origin), "<h1>main v2</h1>")
+
+    const again = await deployOrRemove(publish, { cwd: checkout })
+    assert.equal(again.changed, false)
+    assert.equal(again.message, "The site is already up to date on gh-pages")
   })
 
   test("remove deletes only this PR's folder", async () => {
@@ -623,6 +666,20 @@ describe("run", () => {
     assert.deepEqual(filesOn(origin), [".nojekyll", "index.html"])
     assert.match(calls[1].body.body, /⚪ Removed/)
     assert.equal(calls[3].body.state, "inactive")
+  })
+
+  test("publish on a push to main makes no PR comment or deployment", async () => {
+    const { origin, checkout } = setupRepo()
+    const out = outputs()
+    const { calls, fetchImpl } = mockFetch([])
+    await run(
+      { GITHUB_REPOSITORY: "acme/docs", GITHUB_SHA: "feedfacefeedface", INPUT_SOURCE_DIR: makeSite(), GITHUB_OUTPUT: out.file },
+      [],
+      { fetchImpl, cwd: checkout, log: () => {} },
+    )
+    assert.equal(calls.length, 0)
+    assert.equal(out.read(), "deployment-action=publish\npreview-url=https://acme.github.io/docs/\n")
+    assert.deepEqual(filesOn(origin), [".nojekyll", "assets/app.js", "index.html"])
   })
 
   test("rejects an unknown command", async () => {

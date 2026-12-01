@@ -11,11 +11,11 @@ The action is a composite action. Every step except the pnpm and Node.js setup r
 
 | # | Step | Runs when | What it does |
 | --- | --- | --- | --- |
-| 1 | Resolve | Always | Decides `deploy` or `remove` (`remove` when the PR closes) and works out `BASE_PATH`. |
+| 1 | Resolve | Always | Decides `deploy`, `remove` (the PR closed) or `publish` (no PR, such as a push to `main`), and works out `BASE_PATH`. |
 | 2 | Start | Deploy | Sets the comment to 🟡 Building. Creates a deployment and sets it to in progress. |
-| 3 | Set up | Deploy | Installs pnpm and Node.js, then runs `pnpm install --frozen-lockfile`. |
-| 4 | Build | Deploy | Runs `build-command`, then `verify-command` if you set one. |
-| 5 | Publish | Always | Deploy: copies the build to `gh-pages`, sets the comment to 🟢 Ready, and sets the deployment to success. Remove: deletes the folder, sets the comment to ⚪ Removed, and marks the deployments inactive. |
+| 3 | Set up | Deploy, publish | Installs pnpm and Node.js, then runs `pnpm install --frozen-lockfile`. |
+| 4 | Build | Deploy, publish | Runs `build-command`, then `verify-command` if you set one. |
+| 5 | Publish | Always | Deploy: copies the build to `gh-pages`, sets the comment to 🟢 Ready, and sets the deployment to success. Remove: deletes the folder, sets the comment to ⚪ Removed, and marks the deployments inactive. Publish: replaces the root of `gh-pages`, keeping `pr-preview/` and `CNAME`. |
 | 6 | Failed | Deploy, after a failed step | Sets the comment to 🔴 Failed and the deployment to failure. |
 
 ## The comment

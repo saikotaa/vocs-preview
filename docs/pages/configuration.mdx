@@ -17,7 +17,7 @@ All inputs are optional.
 | `build-command` | `pnpm run docs:build` | Command that builds the site. It gets `BASE_PATH` and `GITHUB_TOKEN`. |
 | `verify-command` | | Command to run after the build. It gets the same environment. |
 | `source-dir` | `docs/dist/public` | Built output, relative to `working-directory`. |
-| `base-path` | `/<repo>/<umbrella-dir>/pr-<N>` | `BASE_PATH` for the build. Set it when GitHub Pages serves a custom domain. |
+| `base-path` | `/<repo>/<umbrella-dir>/pr-<N>`, or `/<repo>` for the main site | `BASE_PATH` for the build. Set it when GitHub Pages serves a custom domain. |
 
 ## Publish
 
@@ -25,7 +25,7 @@ All inputs are optional.
 | --- | --- | --- |
 | `preview-branch` | `gh-pages` | Branch that GitHub Pages serves from. |
 | `umbrella-dir` | `pr-preview` | Folder on the preview branch that holds the previews. |
-| `action` | `auto` | `deploy`, `remove`, or `auto`. `auto` removes the preview when the PR closes and deploys otherwise. |
+| `action` | `auto` | `deploy`, `remove`, `publish`, or `auto`. `auto` removes the preview when the PR closes, publishes the main site when there is no PR (such as a push to `main`), and deploys a preview otherwise. |
 
 ## Pull request
 
@@ -39,8 +39,8 @@ All inputs are optional.
 
 | Output | Description |
 | --- | --- |
-| `preview-url` | URL the preview is served at. |
-| `deployment-action` | What ran: `deploy` or `remove`. |
+| `preview-url` | URL the preview, or the main site, is served at. |
+| `deployment-action` | What ran: `deploy`, `remove` or `publish`. |
 | `base-path` | `BASE_PATH` the site was built with. |
 
 Use an output in a later step:

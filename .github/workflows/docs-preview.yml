@@ -1,7 +1,7 @@
 name: Docs preview
 
-# Previews this repo's docs with the action from the same commit (uses: ./),
-# so a PR that changes the action also tests it.
+# Previews this repo's docs with the action from the PR's own commit
+# (uses: ./), so a PR that changes the action also tests it.
 on:
   pull_request:
     types: [opened, synchronize, reopened, closed]

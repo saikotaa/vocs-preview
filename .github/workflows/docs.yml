@@ -1,7 +1,8 @@
 name: Docs
 
-# Publishes the docs site to the root of gh-pages. PR previews under
-# pr-preview/ are left as they are.
+# Publishes the docs site to the root of gh-pages with this repo's own action.
+# With no pull request, the action publishes the main site and keeps the PR
+# previews under pr-preview/.
 on:
   push:
     branches: [main]
@@ -11,6 +12,8 @@ on:
       - 'vocs.config.ts'
       - 'package.json'
       - 'pnpm-lock.yaml'
+      - 'action.yml'
+      - 'pr-preview.mjs'
       - '.github/workflows/docs.yml'
   # Releases made by hand; the release workflow starts this one itself.
   release:
@@ -31,52 +34,4 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-
-      - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      - run: pnpm run docs:build
-        env:
-          BASE_PATH: /vocs-preview
-          GITHUB_TOKEN: ${{ github.token }}
-
-      - name: Publish to gh-pages
-        run: |
-          set -euo pipefail
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          site="$PWD/docs/dist/public"
-          work="$RUNNER_TEMP/gh-pages"
-          for attempt in 1 2 3 4 5; do
-            rm -rf "$work"
-            if git ls-remote --exit-code --heads origin gh-pages >/dev/null; then
-              git fetch --quiet --depth=1 origin gh-pages
-              git worktree add --quiet --detach "$work" FETCH_HEAD
-            else
-              git worktree add --quiet --detach "$work"
-              git -C "$work" switch --quiet --orphan gh-pages-new
-            fi
-            # Replace everything except the PR previews.
-            find "$work" -mindepth 1 -maxdepth 1 ! -name .git ! -name pr-preview -exec rm -rf {} +
-            cp -R "$site"/. "$work"/
-            touch "$work/.nojekyll"
-            git -C "$work" add --all
-            if git -C "$work" diff --cached --quiet; then
-              echo "The site is already up to date."
-              exit 0
-            fi
-            git -C "$work" commit --quiet -m "Publish docs from ${GITHUB_SHA::7}"
-            if git -C "$work" push --quiet origin HEAD:refs/heads/gh-pages; then
-              exit 0
-            fi
-            echo "Push failed (attempt $attempt), retrying."
-            git worktree remove --force "$work"
-            sleep $((attempt * 2))
-          done
-          exit 1
+      - uses: ./

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process"
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -21,11 +21,17 @@ const remoteBranchExists = (branch, cwd) => {
   }
 }
 
+// deploy and remove manage one PR's preview; publish replaces the main site
+// at the root of the branch (auto picks it when there is no pull request,
+// such as on a push to main).
 const resolveAction = env => {
   const action = env.INPUT_ACTION || "auto"
-  if (action === "auto") return env.EVENT_ACTION === "closed" ? "remove" : "deploy"
-  if (action !== "deploy" && action !== "remove") {
-    throw new Error(`unknown action "${action}" (want deploy, remove, or auto)`)
+  if (action === "auto") {
+    if (!env.PR_NUMBER) return "publish"
+    return env.EVENT_ACTION === "closed" ? "remove" : "deploy"
+  }
+  if (action !== "deploy" && action !== "remove" && action !== "publish") {
+    throw new Error(`unknown action "${action}" (want deploy, remove, publish, or auto)`)
   }
   return action
 }
@@ -48,25 +54,27 @@ const resolveUmbrella = env => {
 // or removes, and the BASE_PATH the Vocs build should use.
 export function resolveMode(env = process.env) {
   const action = resolveAction(env)
-  const pr = resolvePr(env)
   const umbrella = resolveUmbrella(env)
   const repo = (env.GITHUB_REPOSITORY || "owner/repo").split("/")[1]
+  if (action === "publish") return { action, basePath: env.INPUT_BASE_PATH || `/${repo}` }
+  const pr = resolvePr(env)
   const basePath = env.INPUT_BASE_PATH || `/${repo}/${umbrella}/pr-${pr}`
   return { action, basePath }
 }
 
 export function resolveConfig(env = process.env, { requireSource = true } = {}) {
   const action = resolveAction(env)
-  const pr = resolvePr(env)
+  const pr = action === "publish" ? null : resolvePr(env)
   const umbrella = resolveUmbrella(env)
 
   const sourceDir = env.INPUT_SOURCE_DIR ? resolve(env.INPUT_SOURCE_DIR) : ""
-  if (requireSource && action === "deploy" && (!sourceDir || !existsSync(sourceDir) || !statSync(sourceDir).isDirectory())) {
+  if (requireSource && action !== "remove" && (!sourceDir || !existsSync(sourceDir) || !statSync(sourceDir).isDirectory())) {
     throw new Error(`source-dir "${env.INPUT_SOURCE_DIR || ""}" does not exist`)
   }
 
   const [owner, repo] = (env.GITHUB_REPOSITORY || "owner/repo").split("/")
-  const dir = `${umbrella}/pr-${pr}`
+  const dir = action === "publish" ? "." : `${umbrella}/pr-${pr}`
+  const siteUrl = `https://${owner}.github.io/${repo}/`
   const serverUrl = (env.GITHUB_SERVER_URL || "https://github.com").replace(/\/+$/, "")
   const repoUrl = `${serverUrl}/${owner}/${repo}`
   return {
@@ -76,10 +84,10 @@ export function resolveConfig(env = process.env, { requireSource = true } = {}) 
     branch: env.INPUT_PREVIEW_BRANCH || "gh-pages",
     umbrella,
     dir,
-    sha: env.PR_HEAD_SHA || git(["rev-parse", "HEAD"]),
+    sha: env.PR_HEAD_SHA || env.GITHUB_SHA || git(["rev-parse", "HEAD"]),
     owner,
     repo,
-    url: `https://${owner}.github.io/${repo}/${dir}/`,
+    url: action === "publish" ? siteUrl : `${siteUrl}${dir}/`,
     comment: env.INPUT_COMMENT !== "false",
     deployment: env.INPUT_DEPLOYMENT !== "false",
     deploymentId: env.DEPLOYMENT_ID || "",
@@ -110,30 +118,42 @@ export async function deployOrRemove(cfg, { cwd = process.cwd(), maxAttempts = 5
       git(["switch", "--quiet", "--orphan", orphan], work)
     }
 
-    const target = join(work, cfg.dir)
-    rmSync(target, { recursive: true, force: true })
-    if (cfg.action === "deploy") {
-      mkdirSync(target, { recursive: true })
-      cpSync(cfg.sourceDir, target, { recursive: true })
+    if (cfg.action === "publish") {
+      // Replace the whole site, but keep the PR previews and a custom domain.
+      const keep = new Set([".git", cfg.umbrella.split("/")[0], "CNAME"])
+      for (const name of readdirSync(work)) {
+        if (!keep.has(name)) rmSync(join(work, name), { recursive: true, force: true })
+      }
+      cpSync(cfg.sourceDir, work, { recursive: true })
+    } else {
+      const target = join(work, cfg.dir)
+      rmSync(target, { recursive: true, force: true })
+      if (cfg.action === "deploy") {
+        mkdirSync(target, { recursive: true })
+        cpSync(cfg.sourceDir, target, { recursive: true })
+      }
     }
 
     git(["add", "--all", "--", cfg.dir], work)
     // GitHub Pages runs Jekyll unless the branch has .nojekyll, and Jekyll
     // drops files that start with "_", which static site builds often use.
-    if (cfg.action === "deploy" && !existsSync(join(work, ".nojekyll"))) {
+    if (cfg.action !== "remove" && !existsSync(join(work, ".nojekyll"))) {
       writeFileSync(join(work, ".nojekyll"), "")
       git(["add", "--", ".nojekyll"], work)
     }
     try {
       git(["diff", "--cached", "--quiet"], work)
-      return { changed: false, attempts: 0, message: `${cfg.dir} is already up to date on ${cfg.branch}` }
+      return { changed: false, attempts: 0, message: `${cfg.action === "publish" ? "The site" : cfg.dir} is already up to date on ${cfg.branch}` }
     } catch {
       // staged changes exist
     }
 
-    const msg = cfg.action === "deploy"
-      ? `Deploy preview for PR #${cfg.pr} from ${cfg.sha.slice(0, 7)}`
-      : `Remove preview for PR #${cfg.pr}`
+    const messages = {
+      deploy: `Deploy preview for PR #${cfg.pr} from ${cfg.sha.slice(0, 7)}`,
+      remove: `Remove preview for PR #${cfg.pr}`,
+      publish: `Publish site from ${cfg.sha.slice(0, 7)}`,
+    }
+    const msg = messages[cfg.action]
     git(["-c", `user.name=${BOT_NAME}`, "-c", `user.email=${BOT_EMAIL}`, "commit", "--quiet", "-m", msg], work)
 
     let root = Boolean(orphan)
@@ -346,6 +366,9 @@ export async function run(env = process.env, argv = process.argv.slice(2), { fet
   }
   const result = await deployOrRemove(cfg, { cwd })
   log(`pr-preview: ${result.message}`)
+  // The main site has no pull request to comment on, and GitHub Pages records
+  // its own deployment for it.
+  if (cfg.action === "publish") return
   if (cfg.comment) await upsertComment(cfg, { fetchImpl })
   if (!cfg.deployment) return
   if (cfg.action === "deploy") {
