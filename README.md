@@ -114,6 +114,8 @@ npm test
 
 The tests run deploys against a local bare repository, including a push race between two runs, and test the PR comment with a mock `fetch`.
 
+See [docs/TESTING.md](docs/TESTING.md) for how the action runs and a checklist for testing a change on a real pull request.
+
 ## License
 
 [MIT](LICENSE)
