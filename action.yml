@@ -41,19 +41,23 @@ inputs:
   base-path:
     description: >
       BASE_PATH for the build, for example when serving from a custom domain.
-      Defaults to /<repo>/<umbrella-dir>/pr-<N>.
+      Defaults to /<repo>/<umbrella-dir>/pr-<N> for previews and /<repo> for the main site.
     required: false
     default: ''
   action:
-    description: deploy, remove, or auto (removes on pull_request closed).
+    description: deploy, remove, publish, or auto. auto removes on pull_request closed, publishes the main site when there is no pull request, and deploys otherwise.
     required: false
     default: auto
   comment:
     description: Post and update a sticky PR comment with the preview link.
     required: false
     default: 'true'
+  deployment:
+    description: Record a GitHub deployment per PR so the PR shows a View deployment button (needs deployments write).
+    required: false
+    default: 'true'
   token:
-    description: GitHub token for build-time API access and the PR comment (needs pull-requests write).
+    description: GitHub token for the build, the PR comment (pull-requests write) and the deployment (deployments write).
     required: false
     default: ${{ github.token }}
 
@@ -62,7 +66,7 @@ outputs:
     description: URL the preview is served at.
     value: ${{ steps.publish.outputs.preview-url }}
   deployment-action:
-    description: What ran, deploy or remove.
+    description: What ran, deploy, remove or publish.
     value: ${{ steps.publish.outputs.deployment-action }}
   base-path:
     description: BASE_PATH the site was built with.
@@ -82,15 +86,32 @@ runs:
         EVENT_ACTION: ${{ github.event.action }}
         PR_NUMBER: ${{ github.event.pull_request.number }}
 
-    - name: Set up pnpm
+    - id: start
+      name: Mark the preview as building
       if: steps.mode.outputs.action == 'deploy'
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/pr-preview.mjs" start
+      env:
+        INPUT_ACTION: deploy
+        INPUT_SOURCE_DIR: ${{ inputs.working-directory }}/${{ inputs.source-dir }}
+        INPUT_PREVIEW_BRANCH: ${{ inputs.preview-branch }}
+        INPUT_UMBRELLA_DIR: ${{ inputs.umbrella-dir }}
+        INPUT_COMMENT: ${{ inputs.comment }}
+        INPUT_DEPLOYMENT: ${{ inputs.deployment }}
+        GITHUB_TOKEN: ${{ inputs.token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        EVENT_ACTION: ${{ github.event.action }}
+
+    - name: Set up pnpm
+      if: steps.mode.outputs.action != 'remove'
       uses: pnpm/action-setup@v4
       with:
         version: ${{ inputs.pnpm-version }}
         package_json_file: ${{ inputs.working-directory }}/package.json
 
     - name: Set up Node.js
-      if: steps.mode.outputs.action == 'deploy'
+      if: steps.mode.outputs.action != 'remove'
       uses: actions/setup-node@v4
       with:
         node-version: ${{ inputs.node-version }}
@@ -98,13 +119,13 @@ runs:
         cache-dependency-path: ${{ inputs.working-directory }}/pnpm-lock.yaml
 
     - name: Install dependencies
-      if: steps.mode.outputs.action == 'deploy'
+      if: steps.mode.outputs.action != 'remove'
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       run: pnpm install --frozen-lockfile
 
     - name: Build Vocs site
-      if: steps.mode.outputs.action == 'deploy'
+      if: steps.mode.outputs.action != 'remove'
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       run: ${{ inputs.build-command }}
@@ -113,7 +134,7 @@ runs:
         GITHUB_TOKEN: ${{ inputs.token }}
 
     - name: Verify build
-      if: steps.mode.outputs.action == 'deploy' && inputs.verify-command != ''
+      if: steps.mode.outputs.action != 'remove' && inputs.verify-command != ''
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       run: ${{ inputs.verify-command }}
@@ -122,15 +143,37 @@ runs:
         GITHUB_TOKEN: ${{ inputs.token }}
 
     - id: publish
-      name: Deploy or remove preview and update PR comment
+      name: Publish the site or preview and update the PR
       shell: bash
       run: node "$GITHUB_ACTION_PATH/pr-preview.mjs"
       env:
         INPUT_ACTION: ${{ steps.mode.outputs.action }}
+        DEPLOYMENT_ID: ${{ steps.start.outputs.deployment-id }}
         INPUT_SOURCE_DIR: ${{ inputs.working-directory }}/${{ inputs.source-dir }}
         INPUT_PREVIEW_BRANCH: ${{ inputs.preview-branch }}
         INPUT_UMBRELLA_DIR: ${{ inputs.umbrella-dir }}
         INPUT_COMMENT: ${{ inputs.comment }}
+        INPUT_DEPLOYMENT: ${{ inputs.deployment }}
+        GITHUB_TOKEN: ${{ inputs.token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        EVENT_ACTION: ${{ github.event.action }}
+
+    # Runs when setup, install, build, verify or publish fails. A run that is
+    # cancelled because a newer push superseded it does not run this step, so
+    # it never overwrites the newer run's status.
+    - name: Mark the preview as failed
+      if: failure() && steps.mode.outputs.action == 'deploy'
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/pr-preview.mjs" failed
+      env:
+        INPUT_ACTION: deploy
+        DEPLOYMENT_ID: ${{ steps.start.outputs.deployment-id }}
+        INPUT_SOURCE_DIR: ${{ inputs.working-directory }}/${{ inputs.source-dir }}
+        INPUT_PREVIEW_BRANCH: ${{ inputs.preview-branch }}
+        INPUT_UMBRELLA_DIR: ${{ inputs.umbrella-dir }}
+        INPUT_COMMENT: ${{ inputs.comment }}
+        INPUT_DEPLOYMENT: ${{ inputs.deployment }}
         GITHUB_TOKEN: ${{ inputs.token }}
         PR_NUMBER: ${{ github.event.pull_request.number }}
         PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}

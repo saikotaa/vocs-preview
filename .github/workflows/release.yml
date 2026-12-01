@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: write
+  actions: write   # start the docs workflow so the changelog page updates
 
 concurrency:
   group: release
@@ -66,3 +67,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
         run: gh release create "$TAG" --title "$TAG" --generate-notes --latest --verify-tag
+
+      # A release created with GITHUB_TOKEN does not trigger other workflows,
+      # so start the docs build here to refresh the changelog page.
+      - name: Rebuild the docs
+        if: steps.version.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run docs.yml --ref main

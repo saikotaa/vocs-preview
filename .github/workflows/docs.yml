@@ -1,0 +1,37 @@
+name: Docs
+
+# Publishes the docs site to the root of gh-pages with this repo's own action.
+# With no pull request, the action publishes the main site and keeps the PR
+# previews under pr-preview/.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - 'public/**'
+      - 'vocs.config.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'action.yml'
+      - 'pr-preview.mjs'
+      - '.github/workflows/docs.yml'
+  # Releases made by hand; the release workflow starts this one itself.
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: docs-publish
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: ./

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process"
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs"
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -21,11 +21,17 @@ const remoteBranchExists = (branch, cwd) => {
   }
 }
 
+// deploy and remove manage one PR's preview; publish replaces the main site
+// at the root of the branch (auto picks it when there is no pull request,
+// such as on a push to main).
 const resolveAction = env => {
   const action = env.INPUT_ACTION || "auto"
-  if (action === "auto") return env.EVENT_ACTION === "closed" ? "remove" : "deploy"
-  if (action !== "deploy" && action !== "remove") {
-    throw new Error(`unknown action "${action}" (want deploy, remove, or auto)`)
+  if (action === "auto") {
+    if (!env.PR_NUMBER) return "publish"
+    return env.EVENT_ACTION === "closed" ? "remove" : "deploy"
+  }
+  if (action !== "deploy" && action !== "remove" && action !== "publish") {
+    throw new Error(`unknown action "${action}" (want deploy, remove, publish, or auto)`)
   }
   return action
 }
@@ -48,25 +54,29 @@ const resolveUmbrella = env => {
 // or removes, and the BASE_PATH the Vocs build should use.
 export function resolveMode(env = process.env) {
   const action = resolveAction(env)
-  const pr = resolvePr(env)
   const umbrella = resolveUmbrella(env)
   const repo = (env.GITHUB_REPOSITORY || "owner/repo").split("/")[1]
+  if (action === "publish") return { action, basePath: env.INPUT_BASE_PATH || `/${repo}` }
+  const pr = resolvePr(env)
   const basePath = env.INPUT_BASE_PATH || `/${repo}/${umbrella}/pr-${pr}`
   return { action, basePath }
 }
 
-export function resolveConfig(env = process.env) {
+export function resolveConfig(env = process.env, { requireSource = true } = {}) {
   const action = resolveAction(env)
-  const pr = resolvePr(env)
+  const pr = action === "publish" ? null : resolvePr(env)
   const umbrella = resolveUmbrella(env)
 
   const sourceDir = env.INPUT_SOURCE_DIR ? resolve(env.INPUT_SOURCE_DIR) : ""
-  if (action === "deploy" && (!sourceDir || !existsSync(sourceDir) || !statSync(sourceDir).isDirectory())) {
+  if (requireSource && action !== "remove" && (!sourceDir || !existsSync(sourceDir) || !statSync(sourceDir).isDirectory())) {
     throw new Error(`source-dir "${env.INPUT_SOURCE_DIR || ""}" does not exist`)
   }
 
   const [owner, repo] = (env.GITHUB_REPOSITORY || "owner/repo").split("/")
-  const dir = `${umbrella}/pr-${pr}`
+  const dir = action === "publish" ? "." : `${umbrella}/pr-${pr}`
+  const siteUrl = `https://${owner}.github.io/${repo}/`
+  const serverUrl = (env.GITHUB_SERVER_URL || "https://github.com").replace(/\/+$/, "")
+  const repoUrl = `${serverUrl}/${owner}/${repo}`
   return {
     action,
     pr,
@@ -74,11 +84,16 @@ export function resolveConfig(env = process.env) {
     branch: env.INPUT_PREVIEW_BRANCH || "gh-pages",
     umbrella,
     dir,
-    sha: env.PR_HEAD_SHA || git(["rev-parse", "HEAD"]),
+    sha: env.PR_HEAD_SHA || env.GITHUB_SHA || git(["rev-parse", "HEAD"]),
     owner,
     repo,
-    url: `https://${owner}.github.io/${repo}/${dir}/`,
+    url: action === "publish" ? siteUrl : `${siteUrl}${dir}/`,
     comment: env.INPUT_COMMENT !== "false",
+    deployment: env.INPUT_DEPLOYMENT !== "false",
+    deploymentId: env.DEPLOYMENT_ID || "",
+    environment: dir,
+    repoUrl,
+    runUrl: env.GITHUB_RUN_ID ? `${repoUrl}/actions/runs/${env.GITHUB_RUN_ID}` : `${repoUrl}/actions`,
     token: env.GITHUB_TOKEN || "",
     apiUrl: (env.GITHUB_API_URL || "https://api.github.com").replace(/\/+$/, ""),
     outputFile: env.GITHUB_OUTPUT || "",
@@ -103,24 +118,42 @@ export async function deployOrRemove(cfg, { cwd = process.cwd(), maxAttempts = 5
       git(["switch", "--quiet", "--orphan", orphan], work)
     }
 
-    const target = join(work, cfg.dir)
-    rmSync(target, { recursive: true, force: true })
-    if (cfg.action === "deploy") {
-      mkdirSync(target, { recursive: true })
-      cpSync(cfg.sourceDir, target, { recursive: true })
+    if (cfg.action === "publish") {
+      // Replace the whole site, but keep the PR previews and a custom domain.
+      const keep = new Set([".git", cfg.umbrella.split("/")[0], "CNAME"])
+      for (const name of readdirSync(work)) {
+        if (!keep.has(name)) rmSync(join(work, name), { recursive: true, force: true })
+      }
+      cpSync(cfg.sourceDir, work, { recursive: true })
+    } else {
+      const target = join(work, cfg.dir)
+      rmSync(target, { recursive: true, force: true })
+      if (cfg.action === "deploy") {
+        mkdirSync(target, { recursive: true })
+        cpSync(cfg.sourceDir, target, { recursive: true })
+      }
     }
 
     git(["add", "--all", "--", cfg.dir], work)
+    // GitHub Pages runs Jekyll unless the branch has .nojekyll, and Jekyll
+    // drops files that start with "_", which static site builds often use.
+    if (cfg.action !== "remove" && !existsSync(join(work, ".nojekyll"))) {
+      writeFileSync(join(work, ".nojekyll"), "")
+      git(["add", "--", ".nojekyll"], work)
+    }
     try {
       git(["diff", "--cached", "--quiet"], work)
-      return { changed: false, attempts: 0, message: `${cfg.dir} is already up to date on ${cfg.branch}` }
+      return { changed: false, attempts: 0, message: `${cfg.action === "publish" ? "The site" : cfg.dir} is already up to date on ${cfg.branch}` }
     } catch {
       // staged changes exist
     }
 
-    const msg = cfg.action === "deploy"
-      ? `Deploy preview for PR #${cfg.pr} from ${cfg.sha.slice(0, 7)}`
-      : `Remove preview for PR #${cfg.pr}`
+    const messages = {
+      deploy: `Deploy preview for PR #${cfg.pr} from ${cfg.sha.slice(0, 7)}`,
+      remove: `Remove preview for PR #${cfg.pr}`,
+      publish: `Publish site from ${cfg.sha.slice(0, 7)}`,
+    }
+    const msg = messages[cfg.action]
     git(["-c", `user.name=${BOT_NAME}`, "-c", `user.email=${BOT_EMAIL}`, "commit", "--quiet", "-m", msg], work)
 
     let root = Boolean(orphan)
@@ -149,25 +182,73 @@ export async function deployOrRemove(cfg, { cwd = process.cwd(), maxAttempts = 5
   }
 }
 
-export async function upsertComment(cfg, { fetchImpl = fetch, now = new Date() } = {}) {
-  const headers = {
-    Accept: "application/vnd.github+json",
-    Authorization: `Bearer ${cfg.token}`,
-    "X-GitHub-Api-Version": "2022-11-28",
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+// "Dec 1, 2026 9:05am", in UTC.
+export const formatStamp = date => {
+  const h = date.getUTCHours()
+  const hour = h % 12 || 12
+  const minute = String(date.getUTCMinutes()).padStart(2, "0")
+  return `${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}, ${date.getUTCFullYear()} ${hour}:${minute}${h < 12 ? "am" : "pm"}`
+}
+
+const COMMENT_STATES = {
+  building: { status: "🟡 [Building](RUN)", preview: false },
+  ready: { status: "🟢 [Ready](RUN)", preview: true },
+  failed: { status: "🔴 [Failed](RUN)", preview: false },
+  removed: { status: "⚪ Removed", preview: false },
+}
+
+export function commentBody(cfg, state, now = new Date()) {
+  const spec = COMMENT_STATES[state]
+  if (!spec) throw new Error(`unknown comment state "${state}"`)
+  const commit = `[\`${cfg.sha.slice(0, 7)}\`](${cfg.repoUrl}/commit/${cfg.sha})`
+  const footers = {
+    building: "",
+    ready: `Built from ${commit}.`,
+    failed: `The build for ${commit} failed. Open the run for the logs.`,
+    removed: "The preview was removed because this pull request was closed.",
   }
+  const lines = [
+    `<!-- pr-preview:${cfg.umbrella} -->`,
+    "The latest preview of the docs in this pull request.",
+    "",
+    "| Deployment | Preview | Updated (UTC) |",
+    "| :--- | :--- | :--- |",
+    `| ${spec.status.replace("RUN", cfg.runUrl)} | ${spec.preview ? `[Preview](${cfg.url})` : "–"} | ${formatStamp(now)} |`,
+  ]
+  if (footers[state]) lines.push("", footers[state])
+  return lines.join("\n")
+}
+
+const apiHeaders = cfg => ({
+  Accept: "application/vnd.github+json",
+  Authorization: `Bearer ${cfg.token}`,
+  "X-GitHub-Api-Version": "2022-11-28",
+})
+
+const apiRequest = async (cfg, fetchImpl, url, { method = "GET", body, what } = {}) => {
+  const init = { method, headers: apiHeaders(cfg) }
+  if (body !== undefined) {
+    init.headers = { ...init.headers, "Content-Type": "application/json" }
+    init.body = JSON.stringify(body)
+  }
+  const res = await fetchImpl(url, method === "GET" ? { headers: init.headers } : init)
+  if (!res.ok) throw new Error(`${what} failed (${res.status}): ${await res.text()}`)
+  return res
+}
+
+export async function upsertComment(cfg, { fetchImpl = fetch, now = new Date(), state } = {}) {
+  const commentState = state || (cfg.action === "deploy" ? "ready" : "removed")
   const marker = `<!-- pr-preview:${cfg.umbrella} -->`
-  const stamp = now.toISOString().replace("T", " ").slice(0, 16) + " UTC"
-  const body = cfg.action === "deploy"
-    ? `${marker}\n**Preview:** ${cfg.url}\n\nBuilt from ${cfg.sha} at ${stamp}. It updates on every push to this PR.`
-    : `${marker}\n**Preview removed** because this PR was closed (${stamp}).`
+  const body = commentBody(cfg, commentState, now)
 
   const base = `${cfg.apiUrl}/repos/${cfg.owner}/${cfg.repo}`
   let nextUrl = `${base}/issues/${cfg.pr}/comments?per_page=100`
   let existing = null
 
   while (nextUrl && !existing) {
-    const res = await fetchImpl(nextUrl, { headers })
-    if (!res.ok) throw new Error(`list comments failed (${res.status}): ${await res.text()}`)
+    const res = await apiRequest(cfg, fetchImpl, nextUrl, { what: "list comments" })
     const page = await res.json()
     existing = page.find(c => typeof c.body === "string" && c.body.startsWith(marker)) || null
     const link = res.headers.get("link") || ""
@@ -175,22 +256,13 @@ export async function upsertComment(cfg, { fetchImpl = fetch, now = new Date() }
   }
 
   if (existing) {
-    const res = await fetchImpl(`${base}/issues/comments/${existing.id}`, {
-      method: "PATCH",
-      headers: { ...headers, "Content-Type": "application/json" },
-      body: JSON.stringify({ body }),
-    })
-    if (!res.ok) throw new Error(`update comment failed (${res.status}): ${await res.text()}`)
+    await apiRequest(cfg, fetchImpl, `${base}/issues/comments/${existing.id}`, { method: "PATCH", body: { body }, what: "update comment" })
     return { action: "updated", id: existing.id }
   }
 
-  if (cfg.action === "deploy") {
-    const res = await fetchImpl(`${base}/issues/${cfg.pr}/comments`, {
-      method: "POST",
-      headers: { ...headers, "Content-Type": "application/json" },
-      body: JSON.stringify({ body }),
-    })
-    if (!res.ok) throw new Error(`create comment failed (${res.status}): ${await res.text()}`)
+  // Never open a new comment just to say the preview is gone.
+  if (commentState !== "removed") {
+    const res = await apiRequest(cfg, fetchImpl, `${base}/issues/${cfg.pr}/comments`, { method: "POST", body: { body }, what: "create comment" })
     const created = await res.json()
     return { action: "created", id: created.id }
   }
@@ -198,21 +270,115 @@ export async function upsertComment(cfg, { fetchImpl = fetch, now = new Date() }
   return { action: "skipped" }
 }
 
-export async function run(env = process.env, argv = process.argv.slice(2)) {
-  if (argv[0] === "mode") {
+// GitHub deployments make the PR show "This branch was successfully deployed"
+// with a View deployment button. Each PR gets its own environment, because a
+// new successful deployment marks older ones in the same environment inactive.
+export async function createDeployment(cfg, { fetchImpl = fetch } = {}) {
+  const base = `${cfg.apiUrl}/repos/${cfg.owner}/${cfg.repo}`
+  const res = await apiRequest(cfg, fetchImpl, `${base}/deployments`, {
+    method: "POST",
+    what: "create deployment",
+    body: {
+      ref: cfg.sha,
+      environment: cfg.environment,
+      description: `Docs preview for PR #${cfg.pr}`,
+      auto_merge: false,
+      required_contexts: [],
+      transient_environment: true,
+      production_environment: false,
+    },
+  })
+  const created = await res.json()
+  return created.id
+}
+
+export async function setDeploymentStatus(cfg, id, state, { fetchImpl = fetch } = {}) {
+  const base = `${cfg.apiUrl}/repos/${cfg.owner}/${cfg.repo}`
+  const body = { state, log_url: cfg.runUrl }
+  if (state === "success") body.environment_url = cfg.url
+  await apiRequest(cfg, fetchImpl, `${base}/deployments/${id}/statuses`, { method: "POST", body, what: "set deployment status" })
+}
+
+export async function deactivateDeployments(cfg, { fetchImpl = fetch } = {}) {
+  const base = `${cfg.apiUrl}/repos/${cfg.owner}/${cfg.repo}`
+  const env = encodeURIComponent(cfg.environment)
+  const res = await apiRequest(cfg, fetchImpl, `${base}/deployments?environment=${env}&per_page=100`, { what: "list deployments" })
+  const deployments = await res.json()
+  for (const { id } of deployments) {
+    await setDeploymentStatus(cfg, id, "inactive", { fetchImpl })
+  }
+  return deployments.length
+}
+
+// A deployment that cannot be recorded (for example, the workflow lacks
+// `deployments: write`) should not fail the preview itself.
+const tryDeployment = async (label, fn, log) => {
+  try {
+    return await fn()
+  } catch (err) {
+    log(`::warning::pr-preview: could not ${label}: ${err.message}. Add "deployments: write" to the workflow permissions, or set deployment: false.`)
+    return null
+  }
+}
+
+const writeOutputs = (env, lines) => {
+  if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, lines)
+  else process.stdout.write(lines)
+}
+
+export async function run(env = process.env, argv = process.argv.slice(2), { fetchImpl = fetch, cwd = process.cwd(), log = console.log } = {}) {
+  const [command] = argv
+
+  if (command === "mode") {
     const { action, basePath } = resolveMode(env)
-    const lines = `action=${action}\nbase-path=${basePath}\n`
-    if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, lines)
-    else process.stdout.write(lines)
+    writeOutputs(env, `action=${action}\nbase-path=${basePath}\n`)
     return
   }
+
+  if (command === "start") {
+    const cfg = resolveConfig(env, { requireSource: false })
+    if (cfg.comment) await upsertComment(cfg, { fetchImpl, state: "building" })
+    if (cfg.deployment) {
+      const id = await tryDeployment("create a deployment", async () => {
+        const created = await createDeployment(cfg, { fetchImpl })
+        await setDeploymentStatus(cfg, created, "in_progress", { fetchImpl })
+        return created
+      }, log)
+      if (id) writeOutputs(env, `deployment-id=${id}\n`)
+    }
+    return
+  }
+
+  if (command === "failed") {
+    const cfg = resolveConfig(env, { requireSource: false })
+    if (cfg.comment) await upsertComment(cfg, { fetchImpl, state: "failed" })
+    if (cfg.deployment && cfg.deploymentId) {
+      await tryDeployment("mark the deployment failed", () => setDeploymentStatus(cfg, cfg.deploymentId, "failure", { fetchImpl }), log)
+    }
+    return
+  }
+
+  if (command) throw new Error(`unknown command "${command}" (want mode, start, failed, or none)`)
+
   const cfg = resolveConfig(env)
   if (cfg.outputFile) {
     appendFileSync(cfg.outputFile, `deployment-action=${cfg.action}\npreview-url=${cfg.url}\n`)
   }
-  const result = await deployOrRemove(cfg)
-  console.log(`pr-preview: ${result.message}`)
-  if (cfg.comment) await upsertComment(cfg)
+  const result = await deployOrRemove(cfg, { cwd })
+  log(`pr-preview: ${result.message}`)
+  // The main site has no pull request to comment on, and GitHub Pages records
+  // its own deployment for it.
+  if (cfg.action === "publish") return
+  if (cfg.comment) await upsertComment(cfg, { fetchImpl })
+  if (!cfg.deployment) return
+  if (cfg.action === "deploy") {
+    await tryDeployment("record the deployment", async () => {
+      const id = cfg.deploymentId || (await createDeployment(cfg, { fetchImpl }))
+      await setDeploymentStatus(cfg, id, "success", { fetchImpl })
+    }, log)
+  } else {
+    await tryDeployment("mark the deployment inactive", () => deactivateDeployments(cfg, { fetchImpl }), log)
+  }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {

@@ -6,7 +6,18 @@ import { join } from "node:path"
 import { after, before, describe, test } from "node:test"
 import { Worker } from "node:worker_threads"
 
-import { deployOrRemove, resolveConfig, resolveMode, run, upsertComment } from "../pr-preview.mjs"
+import {
+  commentBody,
+  createDeployment,
+  deactivateDeployments,
+  deployOrRemove,
+  formatStamp,
+  resolveConfig,
+  resolveMode,
+  run,
+  setDeploymentStatus,
+  upsertComment,
+} from "../pr-preview.mjs"
 
 const WORKER_URL = new URL("./deploy-worker.mjs", import.meta.url)
 
@@ -93,9 +104,15 @@ describe("resolveMode", () => {
     assert.equal(resolveMode({ ...env, INPUT_BASE_PATH: "/pr-preview/pr-42" }).basePath, "/pr-preview/pr-42")
   })
 
+  test("publishes the main site when there is no pull request", () => {
+    assert.deepEqual(resolveMode({ GITHUB_REPOSITORY: "acme/docs" }), { action: "publish", basePath: "/docs" })
+    assert.deepEqual(resolveMode({ GITHUB_REPOSITORY: "acme/docs", INPUT_BASE_PATH: "/" }), { action: "publish", basePath: "/" })
+    assert.equal(resolveMode({ ...env, INPUT_ACTION: "publish" }).basePath, "/docs")
+  })
+
   test("validates like resolveConfig", () => {
     assert.throws(() => resolveMode({ ...env, INPUT_ACTION: "ship" }), /unknown action/)
-    assert.throws(() => resolveMode({ ...env, PR_NUMBER: "" }), /invalid PR_NUMBER/)
+    assert.throws(() => resolveMode({ ...env, INPUT_ACTION: "deploy", PR_NUMBER: "" }), /invalid PR_NUMBER/)
     assert.throws(() => resolveMode({ ...env, INPUT_UMBRELLA_DIR: "../x" }), /invalid umbrella-dir/)
   })
 
@@ -150,13 +167,23 @@ describe("resolveConfig", () => {
     assert.equal(cfg.apiUrl, "https://ghe.example.com/api/v3")
   })
 
+  test("publish targets the branch root and the site URL", () => {
+    const cfg = resolveConfig({ INPUT_SOURCE_DIR: site(), GITHUB_REPOSITORY: "acme/docs", GITHUB_SHA: "feedface" })
+    assert.equal(cfg.action, "publish")
+    assert.equal(cfg.pr, null)
+    assert.equal(cfg.dir, ".")
+    assert.equal(cfg.sha, "feedface")
+    assert.equal(cfg.url, "https://acme.github.io/docs/")
+    assert.throws(() => resolveConfig({ GITHUB_REPOSITORY: "acme/docs", GITHUB_SHA: "feedface" }), /source-dir "" does not exist/)
+  })
+
   test("rejects an unknown action", () => {
     assert.throws(() => resolveConfig({ ...base(), INPUT_ACTION: "ship" }), /unknown action "ship"/)
   })
 
   test("rejects a bad PR number", () => {
     for (const PR_NUMBER of [undefined, "", "0", "-3", "1.5", "abc"]) {
-      assert.throws(() => resolveConfig({ ...base(), PR_NUMBER }), /invalid PR_NUMBER/)
+      assert.throws(() => resolveConfig({ ...base(), INPUT_ACTION: "deploy", PR_NUMBER }), /invalid PR_NUMBER/)
     }
   })
 
@@ -179,10 +206,20 @@ describe("deployOrRemove", () => {
     assert.equal(result.changed, true)
     assert.equal(result.attempts, 1)
     assert.match(result.message, /^Deploy preview for PR #1 from 0123456/)
-    assert.deepEqual(filesOn(origin), ["index.html", "pr-preview/pr-1/assets/app.js", "pr-preview/pr-1/index.html"])
+    assert.deepEqual(filesOn(origin), [".nojekyll", "index.html", "pr-preview/pr-1/assets/app.js", "pr-preview/pr-1/index.html"])
     assert.equal(git(["log", "-1", "--format=%an", "gh-pages"], origin), "github-actions[bot]")
     // The temporary worktree is cleaned up.
     assert.equal(git(["worktree", "list"], checkout).split("\n").length, 1)
+  })
+
+  test("adds .nojekyll once, and keeps one the branch already has", async () => {
+    const { origin, checkout } = setupRepo()
+    await deployOrRemove(cfgFor(), { cwd: checkout })
+    const first = git(["log", "-1", "--format=%H", "gh-pages", "--", ".nojekyll"], origin)
+    assert.match(first, /^[0-9a-f]{40}$/)
+    await deployOrRemove(cfgFor({ pr: 2, dir: "pr-preview/pr-2" }), { cwd: checkout })
+    assert.equal(git(["log", "-1", "--format=%H", "gh-pages", "--", ".nojekyll"], origin), first)
+    assert.equal(git(["log", "--format=%H", "gh-pages", "--", ".nojekyll"], origin).split("\n").length, 1)
   })
 
   test("a redeploy replaces stale files, and an identical redeploy is a no-op", async () => {
@@ -193,11 +230,38 @@ describe("deployOrRemove", () => {
     writeFileSync(join(site, "index.html"), "<h1>v2</h1>\n")
     const second = await deployOrRemove(cfgFor({ sourceDir: site }), { cwd: checkout })
     assert.equal(second.changed, true)
-    assert.deepEqual(filesOn(origin), ["index.html", "pr-preview/pr-1/index.html"])
+    assert.deepEqual(filesOn(origin), [".nojekyll", "index.html", "pr-preview/pr-1/index.html"])
 
     const third = await deployOrRemove(cfgFor({ sourceDir: site }), { cwd: checkout })
     assert.equal(third.changed, false)
     assert.match(third.message, /already up to date/)
+  })
+
+  test("publish replaces the site but keeps PR previews and CNAME", async () => {
+    const { origin, checkout } = setupRepo()
+    await deployOrRemove(cfgFor(), { cwd: checkout })
+
+    // A custom domain and a stale page from an older build of the site.
+    const other = scratch("other")
+    git(["clone", "--quiet", "--branch", "gh-pages", origin, other])
+    writeFileSync(join(other, "CNAME"), "docs.example.com\n")
+    writeFileSync(join(other, "old.html"), "<h1>old</h1>\n")
+    git(["add", "."], other)
+    git([...gitUser, "commit", "--quiet", "-m", "domain"], other)
+    git(["push", "--quiet", "origin", "gh-pages"], other)
+
+    const site = scratch("main-site")
+    writeFileSync(join(site, "index.html"), "<h1>main v2</h1>\n")
+    const publish = { ...cfgFor({ sourceDir: site }), action: "publish", dir: ".", pr: null, sha: "feedfacefeedface" }
+    const result = await deployOrRemove(publish, { cwd: checkout })
+    assert.equal(result.changed, true)
+    assert.equal(result.message, "Publish site from feedfac")
+    assert.deepEqual(filesOn(origin), [".nojekyll", "CNAME", "index.html", "pr-preview/pr-1/assets/app.js", "pr-preview/pr-1/index.html"])
+    assert.equal(git(["show", "gh-pages:index.html"], origin), "<h1>main v2</h1>")
+
+    const again = await deployOrRemove(publish, { cwd: checkout })
+    assert.equal(again.changed, false)
+    assert.equal(again.message, "The site is already up to date on gh-pages")
   })
 
   test("remove deletes only this PR's folder", async () => {
@@ -208,14 +272,14 @@ describe("deployOrRemove", () => {
     const result = await deployOrRemove(cfgFor({ action: "remove", pr: 1, dir: "pr-preview/pr-1" }), { cwd: checkout })
     assert.equal(result.changed, true)
     assert.equal(result.message, "Remove preview for PR #1")
-    assert.deepEqual(filesOn(origin), ["index.html", "pr-preview/pr-2/assets/app.js", "pr-preview/pr-2/index.html"])
+    assert.deepEqual(filesOn(origin), [".nojekyll", "index.html", "pr-preview/pr-2/assets/app.js", "pr-preview/pr-2/index.html"])
   })
 
   test("creates the preview branch when it does not exist yet", async () => {
     const { origin, checkout } = setupRepo({ withPagesBranch: false })
     const result = await deployOrRemove(cfgFor(), { cwd: checkout })
     assert.equal(result.changed, true)
-    assert.deepEqual(filesOn(origin), ["pr-preview/pr-1/assets/app.js", "pr-preview/pr-1/index.html"])
+    assert.deepEqual(filesOn(origin), [".nojekyll", "pr-preview/pr-1/assets/app.js", "pr-preview/pr-1/index.html"])
     // Only main and gh-pages exist locally; the temporary orphan branch is gone.
     assert.deepEqual(git(["branch", "--format=%(refname:short)"], checkout).split("\n"), ["main"])
   })
@@ -259,6 +323,7 @@ describe("deployOrRemove", () => {
     assert.equal(result.changed, true)
     assert.equal(result.attempts, 2)
     assert.deepEqual(filesOn(origin), [
+      ".nojekyll",
       "index.html",
       "pr-preview/pr-1/assets/app.js",
       "pr-preview/pr-1/index.html",
@@ -309,83 +374,128 @@ describe("deployOrRemove", () => {
   })
 })
 
-describe("upsertComment", () => {
-  const now = new Date("2026-01-02T03:04:05Z")
-  const cfg = (overrides = {}) => ({
-    action: "deploy",
-    pr: 5,
-    sha: "0123456789abcdef",
-    umbrella: "pr-preview",
-    url: "https://acme.github.io/docs/pr-preview/pr-5/",
-    owner: "acme",
-    repo: "docs",
-    token: "test-token",
-    apiUrl: "https://api.github.com",
-    ...overrides,
+const apiCfg = (overrides = {}) => ({
+  action: "deploy",
+  pr: 5,
+  sha: "0123456789abcdef0123456789abcdef01234567",
+  umbrella: "pr-preview",
+  url: "https://acme.github.io/docs/pr-preview/pr-5/",
+  owner: "acme",
+  repo: "docs",
+  repoUrl: "https://github.com/acme/docs",
+  runUrl: "https://github.com/acme/docs/actions/runs/77",
+  environment: "pr-preview/pr-5",
+  token: "test-token",
+  apiUrl: "https://api.github.com",
+  ...overrides,
+})
+
+// Answers each request from a queue of [status, json, headers] and records the calls.
+const mockFetch = responses => {
+  const calls = []
+  const fetchImpl = async (url, init = {}) => {
+    calls.push({ url, method: init.method || "GET", headers: init.headers, body: init.body && JSON.parse(init.body) })
+    const next = responses.shift()
+    if (!next) throw new Error(`unexpected request: ${init.method || "GET"} ${url}`)
+    const [status, json, headers = {}] = next
+    return {
+      ok: status >= 200 && status < 300,
+      status,
+      json: async () => json,
+      text: async () => JSON.stringify(json),
+      headers: { get: name => headers[name.toLowerCase()] ?? null },
+    }
+  }
+  return { calls, fetchImpl }
+}
+
+const NOW = new Date("2026-12-01T09:05:00Z")
+const MARKER = "<!-- pr-preview:pr-preview -->"
+const HEADER = `${MARKER}\nThe latest preview of the docs in this pull request.\n\n| Deployment | Preview | Updated (UTC) |\n| :--- | :--- | :--- |\n`
+const COMMIT = "[`0123456`](https://github.com/acme/docs/commit/0123456789abcdef0123456789abcdef01234567)"
+const RUN = "https://github.com/acme/docs/actions/runs/77"
+
+describe("commentBody", () => {
+  test("formats the time like Dec 1, 2026 9:05am in UTC", () => {
+    assert.equal(formatStamp(new Date("2026-12-01T09:05:00Z")), "Dec 1, 2026 9:05am")
+    assert.equal(formatStamp(new Date("2026-04-11T00:07:00Z")), "Apr 11, 2026 12:07am")
+    assert.equal(formatStamp(new Date("2026-07-04T12:30:00Z")), "Jul 4, 2026 12:30pm")
+    assert.equal(formatStamp(new Date("2026-01-31T23:59:00Z")), "Jan 31, 2026 11:59pm")
   })
 
-  // Answers each request from a queue of [status, json, headers] and records the calls.
-  const mockFetch = responses => {
-    const calls = []
-    const fetchImpl = async (url, init = {}) => {
-      calls.push({ url, method: init.method || "GET", headers: init.headers, body: init.body && JSON.parse(init.body) })
-      const [status, json, headers = {}] = responses.shift()
-      return {
-        ok: status >= 200 && status < 300,
-        status,
-        json: async () => json,
-        text: async () => JSON.stringify(json),
-        headers: { get: name => headers[name.toLowerCase()] ?? null },
-      }
-    }
-    return { calls, fetchImpl }
-  }
+  test("building: status links to the run, no preview yet", () => {
+    assert.equal(commentBody(apiCfg(), "building", NOW), `${HEADER}| 🟡 [Building](${RUN}) | – | Dec 1, 2026 9:05am |`)
+  })
 
+  test("ready: preview link and the commit it was built from", () => {
+    assert.equal(
+      commentBody(apiCfg(), "ready", NOW),
+      `${HEADER}| 🟢 [Ready](${RUN}) | [Preview](https://acme.github.io/docs/pr-preview/pr-5/) | Dec 1, 2026 9:05am |\n\nBuilt from ${COMMIT}.`,
+    )
+  })
+
+  test("failed: points at the commit and the run", () => {
+    assert.equal(
+      commentBody(apiCfg(), "failed", NOW),
+      `${HEADER}| 🔴 [Failed](${RUN}) | – | Dec 1, 2026 9:05am |\n\nThe build for ${COMMIT} failed. Open the run for the logs.`,
+    )
+  })
+
+  test("removed: no links", () => {
+    assert.equal(
+      commentBody(apiCfg({ action: "remove" }), "removed", NOW),
+      `${HEADER}| ⚪ Removed | – | Dec 1, 2026 9:05am |\n\nThe preview was removed because this pull request was closed.`,
+    )
+  })
+
+  test("rejects an unknown state", () => {
+    assert.throws(() => commentBody(apiCfg(), "shipping", NOW), /unknown comment state/)
+  })
+})
+
+describe("upsertComment", () => {
   test("creates a comment when none exists", async () => {
     const { calls, fetchImpl } = mockFetch([
       [200, [{ id: 1, body: "looks good" }]],
       [201, { id: 99 }],
     ])
-    const result = await upsertComment(cfg(), { fetchImpl, now })
+    const result = await upsertComment(apiCfg(), { fetchImpl, now: NOW })
     assert.deepEqual(result, { action: "created", id: 99 })
     assert.equal(calls[0].url, "https://api.github.com/repos/acme/docs/issues/5/comments?per_page=100")
     assert.equal(calls[0].headers.Authorization, "Bearer test-token")
     assert.equal(calls[1].method, "POST")
     assert.equal(calls[1].url, "https://api.github.com/repos/acme/docs/issues/5/comments")
-    assert.equal(
-      calls[1].body.body,
-      "<!-- pr-preview:pr-preview -->\n**Preview:** https://acme.github.io/docs/pr-preview/pr-5/\n\n" +
-        "Built from 0123456789abcdef at 2026-01-02 03:04 UTC. It updates on every push to this PR.",
-    )
+    assert.equal(calls[1].body.body, commentBody(apiCfg(), "ready", NOW))
   })
 
-  test("follows pagination and updates the sticky comment", async () => {
+  test("follows pagination and edits a comment left by an earlier version in place", async () => {
     const next = "https://api.github.com/repositories/1/issues/5/comments?per_page=100&page=2"
     const { calls, fetchImpl } = mockFetch([
       [200, [{ id: 1, body: "first" }], { link: `<${next}>; rel="next", <${next}>; rel="last"` }],
-      [200, [{ id: 2, body: null }, { id: 3, body: "<!-- pr-preview:pr-preview -->\nold" }]],
+      [200, [{ id: 2, body: null }, { id: 3, body: `${MARKER}\n**Preview:** https://acme.github.io/docs/pr-preview/pr-5/` }]],
       [200, { id: 3 }],
     ])
-    const result = await upsertComment(cfg(), { fetchImpl, now })
+    const result = await upsertComment(apiCfg(), { fetchImpl, now: NOW, state: "building" })
     assert.deepEqual(result, { action: "updated", id: 3 })
     assert.equal(calls[1].url, next)
     assert.equal(calls[2].method, "PATCH")
     assert.equal(calls[2].url, "https://api.github.com/repos/acme/docs/issues/comments/3")
+    assert.match(calls[2].body.body, /🟡 \[Building\]/)
   })
 
   test("marks the comment removed when the PR closes", async () => {
     const { calls, fetchImpl } = mockFetch([
-      [200, [{ id: 3, body: "<!-- pr-preview:pr-preview -->\nold" }]],
+      [200, [{ id: 3, body: `${MARKER}\nold` }]],
       [200, { id: 3 }],
     ])
-    const result = await upsertComment(cfg({ action: "remove" }), { fetchImpl, now })
+    const result = await upsertComment(apiCfg({ action: "remove" }), { fetchImpl, now: NOW })
     assert.deepEqual(result, { action: "updated", id: 3 })
-    assert.equal(calls[1].body.body, "<!-- pr-preview:pr-preview -->\n**Preview removed** because this PR was closed (2026-01-02 03:04 UTC).")
+    assert.match(calls[1].body.body, /⚪ Removed/)
   })
 
   test("does not create a comment just to say it was removed", async () => {
     const { calls, fetchImpl } = mockFetch([[200, []]])
-    const result = await upsertComment(cfg({ action: "remove" }), { fetchImpl, now })
+    const result = await upsertComment(apiCfg({ action: "remove" }), { fetchImpl, now: NOW })
     assert.deepEqual(result, { action: "skipped" })
     assert.equal(calls.length, 1)
   })
@@ -395,14 +505,185 @@ describe("upsertComment", () => {
       [200, [{ id: 8, body: "<!-- pr-preview:other -->\nold" }]],
       [201, { id: 9 }],
     ])
-    const result = await upsertComment(cfg(), { fetchImpl, now })
+    const result = await upsertComment(apiCfg(), { fetchImpl, now: NOW })
     assert.deepEqual(result, { action: "created", id: 9 })
     assert.equal(calls[1].method, "POST")
   })
 
   test("surfaces API errors", async () => {
     const { fetchImpl } = mockFetch([[403, { message: "Resource not accessible by integration" }]])
-    await assert.rejects(upsertComment(cfg(), { fetchImpl, now }), /list comments failed \(403\)/)
+    await assert.rejects(upsertComment(apiCfg(), { fetchImpl, now: NOW }), /list comments failed \(403\)/)
+  })
+})
+
+describe("deployments", () => {
+  test("creates a per-PR transient deployment that does not wait on checks", async () => {
+    const { calls, fetchImpl } = mockFetch([[201, { id: 501 }]])
+    const id = await createDeployment(apiCfg(), { fetchImpl })
+    assert.equal(id, 501)
+    assert.equal(calls[0].method, "POST")
+    assert.equal(calls[0].url, "https://api.github.com/repos/acme/docs/deployments")
+    assert.deepEqual(calls[0].body, {
+      ref: "0123456789abcdef0123456789abcdef01234567",
+      environment: "pr-preview/pr-5",
+      description: "Docs preview for PR #5",
+      auto_merge: false,
+      required_contexts: [],
+      transient_environment: true,
+      production_environment: false,
+    })
+  })
+
+  test("a success status carries the preview URL and the run log", async () => {
+    const { calls, fetchImpl } = mockFetch([[201, {}]])
+    await setDeploymentStatus(apiCfg(), 501, "success", { fetchImpl })
+    assert.equal(calls[0].url, "https://api.github.com/repos/acme/docs/deployments/501/statuses")
+    assert.deepEqual(calls[0].body, { state: "success", log_url: RUN, environment_url: "https://acme.github.io/docs/pr-preview/pr-5/" })
+  })
+
+  test("other statuses do not point at a preview URL", async () => {
+    const { calls, fetchImpl } = mockFetch([[201, {}]])
+    await setDeploymentStatus(apiCfg(), 501, "failure", { fetchImpl })
+    assert.deepEqual(calls[0].body, { state: "failure", log_url: RUN })
+  })
+
+  test("closing the PR marks every deployment in its environment inactive", async () => {
+    const { calls, fetchImpl } = mockFetch([
+      [200, [{ id: 501 }, { id: 502 }]],
+      [201, {}],
+      [201, {}],
+    ])
+    const count = await deactivateDeployments(apiCfg({ action: "remove" }), { fetchImpl })
+    assert.equal(count, 2)
+    assert.equal(calls[0].url, "https://api.github.com/repos/acme/docs/deployments?environment=pr-preview%2Fpr-5&per_page=100")
+    assert.deepEqual(calls.slice(1).map(c => [c.url, c.body.state]), [
+      ["https://api.github.com/repos/acme/docs/deployments/501/statuses", "inactive"],
+      ["https://api.github.com/repos/acme/docs/deployments/502/statuses", "inactive"],
+    ])
+  })
+})
+
+describe("run", () => {
+  const runEnv = overrides => ({
+    PR_NUMBER: "5",
+    PR_HEAD_SHA: "0123456789abcdef0123456789abcdef01234567",
+    GITHUB_REPOSITORY: "acme/docs",
+    GITHUB_RUN_ID: "77",
+    GITHUB_TOKEN: "test-token",
+    ...overrides,
+  })
+  const outputs = () => {
+    const file = join(scratch("out"), "github_output")
+    writeFileSync(file, "")
+    return { file, read: () => readFileSync(file, "utf8") }
+  }
+
+  test("start posts Building, opens an in-progress deployment and outputs its id", async () => {
+    const out = outputs()
+    const { calls, fetchImpl } = mockFetch([
+      [200, []],
+      [201, { id: 10 }],
+      [201, { id: 501 }],
+      [201, {}],
+    ])
+    await run(runEnv({ GITHUB_OUTPUT: out.file }), ["start"], { fetchImpl })
+    assert.match(calls[1].body.body, /🟡 \[Building\]\(https:\/\/github\.com\/acme\/docs\/actions\/runs\/77\)/)
+    assert.equal(calls[2].url, "https://api.github.com/repos/acme/docs/deployments")
+    assert.equal(calls[3].body.state, "in_progress")
+    assert.equal(out.read(), "deployment-id=501\n")
+  })
+
+  test("a 403 on deployments logs a clear warning and does not fail the run", async () => {
+    const out = outputs()
+    const logs = []
+    const { fetchImpl } = mockFetch([
+      [200, []],
+      [201, { id: 10 }],
+      [403, { message: "Resource not accessible by integration" }],
+    ])
+    await run(runEnv({ GITHUB_OUTPUT: out.file }), ["start"], { fetchImpl, log: line => logs.push(line) })
+    assert.equal(out.read(), "")
+    assert.equal(logs.length, 1)
+    assert.match(logs[0], /^::warning::pr-preview: could not create a deployment: create deployment failed \(403\)/)
+    assert.match(logs[0], /deployments: write/)
+    assert.match(logs[0], /deployment: false/)
+  })
+
+  test("deployment: false skips the Deployments API", async () => {
+    const { calls, fetchImpl } = mockFetch([
+      [200, []],
+      [201, { id: 10 }],
+    ])
+    await run(runEnv({ INPUT_DEPLOYMENT: "false" }), ["start"], { fetchImpl })
+    assert.equal(calls.length, 2)
+  })
+
+  test("failed flips the comment to Failed and the deployment to failure", async () => {
+    const { calls, fetchImpl } = mockFetch([
+      [200, [{ id: 10, body: `${MARKER}\nbuilding` }]],
+      [200, { id: 10 }],
+      [201, {}],
+    ])
+    await run(runEnv({ DEPLOYMENT_ID: "501" }), ["failed"], { fetchImpl })
+    assert.match(calls[1].body.body, /🔴 \[Failed\]/)
+    assert.equal(calls[2].url, "https://api.github.com/repos/acme/docs/deployments/501/statuses")
+    assert.equal(calls[2].body.state, "failure")
+  })
+
+  test("publish deploys, flips the comment to Ready and the deployment to success", async () => {
+    const { origin, checkout } = setupRepo()
+    const out = outputs()
+    const { calls, fetchImpl } = mockFetch([
+      [200, [{ id: 10, body: `${MARKER}\nbuilding` }]],
+      [200, { id: 10 }],
+      [201, {}],
+    ])
+    await run(
+      runEnv({ INPUT_SOURCE_DIR: makeSite(), DEPLOYMENT_ID: "501", GITHUB_OUTPUT: out.file }),
+      [],
+      { fetchImpl, cwd: checkout, log: () => {} },
+    )
+    assert.ok(filesOn(origin).includes("pr-preview/pr-5/index.html"))
+    assert.equal(out.read(), "deployment-action=deploy\npreview-url=https://acme.github.io/docs/pr-preview/pr-5/\n")
+    assert.match(calls[1].body.body, /🟢 \[Ready\]/)
+    assert.deepEqual(calls[2].body, {
+      state: "success",
+      log_url: "https://github.com/acme/docs/actions/runs/77",
+      environment_url: "https://acme.github.io/docs/pr-preview/pr-5/",
+    })
+  })
+
+  test("publish on close removes the preview and deactivates the deployment", async () => {
+    const { origin, checkout } = setupRepo()
+    await deployOrRemove(cfgFor({ pr: 5, dir: "pr-preview/pr-5" }), { cwd: checkout })
+    const { calls, fetchImpl } = mockFetch([
+      [200, [{ id: 10, body: `${MARKER}\nready` }]],
+      [200, { id: 10 }],
+      [200, [{ id: 501 }]],
+      [201, {}],
+    ])
+    await run(runEnv({ EVENT_ACTION: "closed" }), [], { fetchImpl, cwd: checkout, log: () => {} })
+    assert.deepEqual(filesOn(origin), [".nojekyll", "index.html"])
+    assert.match(calls[1].body.body, /⚪ Removed/)
+    assert.equal(calls[3].body.state, "inactive")
+  })
+
+  test("publish on a push to main makes no PR comment or deployment", async () => {
+    const { origin, checkout } = setupRepo()
+    const out = outputs()
+    const { calls, fetchImpl } = mockFetch([])
+    await run(
+      { GITHUB_REPOSITORY: "acme/docs", GITHUB_SHA: "feedfacefeedface", INPUT_SOURCE_DIR: makeSite(), GITHUB_OUTPUT: out.file },
+      [],
+      { fetchImpl, cwd: checkout, log: () => {} },
+    )
+    assert.equal(calls.length, 0)
+    assert.equal(out.read(), "deployment-action=publish\npreview-url=https://acme.github.io/docs/\n")
+    assert.deepEqual(filesOn(origin), [".nojekyll", "assets/app.js", "index.html"])
+  })
+
+  test("rejects an unknown command", async () => {
+    await assert.rejects(run(runEnv(), ["deploy-now"]), /unknown command "deploy-now"/)
   })
 })
 

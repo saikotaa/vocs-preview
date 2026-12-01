@@ -1,0 +1,32 @@
+name: Docs preview
+
+# Previews this repo's docs with the action from the PR's own commit
+# (uses: ./), so a PR that changes the action also tests it.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths:
+      - 'docs/**'
+      - 'public/**'
+      - 'vocs.config.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'action.yml'
+      - 'pr-preview.mjs'
+      - '.github/workflows/docs-preview.yml'
+
+permissions:
+  contents: write
+  pull-requests: write
+  deployments: write
+
+concurrency:
+  group: docs-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./

@@ -1,6 +1,6 @@
 {
   "name": "vocs-preview",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "private": true,
   "description": "Reusable GitHub Action that builds and deploys Vocs docs previews for pull requests.",
   "license": "MIT",
@@ -9,6 +9,19 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test tests/pr-preview.test.js"
+    "test": "node --test tests/pr-preview.test.js",
+    "docs:dev": "vocs dev",
+    "docs:build": "vocs build",
+    "docs:preview": "vocs preview"
+  },
+  "packageManager": "pnpm@10.8.0",
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^6.0.3",
+    "vite": "^8",
+    "vocs": "2.12.0",
+    "waku": "1.0.0-rc.5"
   }
 }
