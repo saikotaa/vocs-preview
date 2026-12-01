@@ -67,12 +67,23 @@ export default defineConfig({
     { text: 'Marketplace', link: 'https://github.com/marketplace/actions/vocs-pr-preview' },
   ],
   sidebar: [
-    { text: 'Introduction', link: '/' },
-    { text: 'Getting started', link: '/getting-started' },
-    { text: 'Configuration', link: '/configuration' },
-    { text: 'How it works', link: '/how-it-works' },
-    { text: 'Troubleshooting', link: '/troubleshooting' },
-    { text: 'Contributing', link: '/contributing' },
-    { text: 'Changelog', link: '/changelog' },
+    {
+      text: 'Guide',
+      items: [
+        { text: 'Introduction', link: '/' },
+        { text: 'Getting started', link: '/getting-started' },
+        { text: 'Configuration', link: '/configuration' },
+        { text: 'How it works', link: '/how-it-works' },
+      ],
+    },
+    {
+      text: 'Reference',
+      items: [
+        { text: 'FAQ', link: '/faq' },
+        { text: 'Troubleshooting', link: '/troubleshooting' },
+        { text: 'Contributing', link: '/contributing' },
+        { text: 'Changelog', link: '/changelog' },
+      ],
+    },
   ],
 })
