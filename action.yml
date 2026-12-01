@@ -1,17 +1,38 @@
 name: Vocs PR preview
 description: >
-  Publish a built Vocs site (or any static site) to <preview-branch>/<umbrella-dir>/pr-<N>/
-  for each pull request, remove it when the PR closes, and keep one sticky PR comment.
+  Build a Vocs site with a PR-scoped BASE_PATH, deploy it to
+  <preview-branch>/<umbrella-dir>/pr-<N>/, remove it when the PR closes,
+  and keep one sticky PR comment.
 author: saikotaa
 branding:
   icon: eye
   color: purple
 
 inputs:
-  source-dir:
-    description: Directory with the built site to publish (required for deploy).
+  working-directory:
+    description: Directory containing package.json and the Vocs project.
+    required: false
+    default: '.'
+  node-version:
+    description: Node.js version to build with.
+    required: false
+    default: '22'
+  pnpm-version:
+    description: pnpm version. Leave empty to read packageManager from package.json.
     required: false
     default: ''
+  build-command:
+    description: Command that builds the Vocs site.
+    required: false
+    default: pnpm run docs:build
+  verify-command:
+    description: Optional command to run after the build, such as a docs check.
+    required: false
+    default: ''
+  source-dir:
+    description: Built output directory, relative to working-directory.
+    required: false
+    default: docs/dist/public
   preview-branch:
     description: Branch that GitHub Pages serves from.
     required: false
@@ -20,6 +41,12 @@ inputs:
     description: Folder on the preview branch holding PR previews.
     required: false
     default: pr-preview
+  base-path:
+    description: >
+      BASE_PATH for the build, for example when serving from a custom domain.
+      Defaults to /<repo>/<umbrella-dir>/pr-<N>.
+    required: false
+    default: ''
   action:
     description: deploy, remove, or auto (removes on pull_request closed).
     required: false
@@ -29,28 +56,81 @@ inputs:
     required: false
     default: 'true'
   token:
-    description: GitHub token for the PR comment (needs pull-requests write).
+    description: GitHub token for build-time API access and the PR comment (needs pull-requests write).
     required: false
     default: ${{ github.token }}
 
 outputs:
   preview-url:
     description: URL the preview is served at.
-    value: ${{ steps.run.outputs.preview-url }}
+    value: ${{ steps.publish.outputs.preview-url }}
   deployment-action:
     description: What ran, deploy or remove.
-    value: ${{ steps.run.outputs.deployment-action }}
+    value: ${{ steps.publish.outputs.deployment-action }}
+  base-path:
+    description: BASE_PATH the site was built with.
+    value: ${{ steps.mode.outputs.base-path }}
 
 runs:
   using: composite
   steps:
-    - id: run
-      name: Deploy or remove PR preview
+    - id: mode
+      name: Resolve action and BASE_PATH
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/pr-preview.mjs" mode
+      env:
+        INPUT_ACTION: ${{ inputs.action }}
+        INPUT_UMBRELLA_DIR: ${{ inputs.umbrella-dir }}
+        INPUT_BASE_PATH: ${{ inputs.base-path }}
+        EVENT_ACTION: ${{ github.event.action }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+
+    - name: Set up pnpm
+      if: steps.mode.outputs.action == 'deploy'
+      uses: pnpm/action-setup@v4
+      with:
+        version: ${{ inputs.pnpm-version }}
+        package_json_file: ${{ inputs.working-directory }}/package.json
+
+    - name: Set up Node.js
+      if: steps.mode.outputs.action == 'deploy'
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+        cache: pnpm
+        cache-dependency-path: ${{ inputs.working-directory }}/pnpm-lock.yaml
+
+    - name: Install dependencies
+      if: steps.mode.outputs.action == 'deploy'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: pnpm install --frozen-lockfile
+
+    - name: Build Vocs site
+      if: steps.mode.outputs.action == 'deploy'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: ${{ inputs.build-command }}
+      env:
+        BASE_PATH: ${{ steps.mode.outputs.base-path }}
+        GITHUB_TOKEN: ${{ inputs.token }}
+
+    - name: Verify build
+      if: steps.mode.outputs.action == 'deploy' && inputs.verify-command != ''
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: ${{ inputs.verify-command }}
+      env:
+        BASE_PATH: ${{ steps.mode.outputs.base-path }}
+        GITHUB_TOKEN: ${{ inputs.token }}
+
+    - id: publish
+      name: Deploy or remove preview and update PR comment
       shell: bash
       run: node "$GITHUB_ACTION_PATH/pr-preview.mjs"
       env:
-        INPUT_ACTION: ${{ inputs.action }}
-        INPUT_SOURCE_DIR: ${{ inputs.source-dir }}
+        INPUT_ACTION: ${{ steps.mode.outputs.action }}
+        INPUT_SOURCE_DIR: ${{ inputs.working-directory }}/${{ inputs.source-dir }}
         INPUT_PREVIEW_BRANCH: ${{ inputs.preview-branch }}
         INPUT_UMBRELLA_DIR: ${{ inputs.umbrella-dir }}
         INPUT_COMMENT: ${{ inputs.comment }}

@@ -2,9 +2,9 @@
 
 A reusable GitHub Action that deploys a preview of your [Vocs](https://vocs.dev) docs for each pull request.
 
-On every push to a PR, it publishes the built site to `gh-pages` under `pr-preview/pr-<number>/` and posts one PR comment with the link. When the PR closes, it removes the preview and updates the comment.
+On every push to a PR, it installs your dependencies with pnpm, builds the site with a PR-scoped `BASE_PATH`, publishes it to `gh-pages` under `pr-preview/pr-<number>/`, and posts one PR comment with the link. When the PR closes, it skips the setup and build, removes the preview, and updates the comment.
 
-It has no dependencies and uses no other actions. It needs only `git` and Node.js 20 or later, which GitHub-hosted runners have.
+Besides `pnpm/action-setup` and `actions/setup-node` (used only to build), it uses no other actions. Deploy, retry, cleanup and the PR comment run in one dependency-free Node.js script.
 
 ## Usage
 
@@ -29,27 +29,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        if: github.event.action != 'closed'
-        with:
-          node-version: 22
-
-      - name: Build docs
-        if: github.event.action != 'closed'
-        run: |
-          npm ci
-          npx vocs build
-        env:
-          # Serve the build from the preview folder, not the site root.
-          BASE_PATH: /${{ github.event.repository.name }}/pr-preview/pr-${{ github.event.pull_request.number }}
-
-      - uses: saikotaa/vocs-preview@v1
-        with:
-          source-dir: docs/dist   # the folder `vocs build` writes to
+      - uses: saikotaa/vocs-preview@v2
 ```
 
-Set `basePath` in `vocs.config.ts` from the environment, so links and assets resolve inside the preview folder:
+By default it runs `pnpm run docs:build` and publishes `docs/dist/public`. Change these with `build-command` and `source-dir`.
+
+Read `BASE_PATH` in `vocs.config.ts`, so links and assets resolve inside the preview folder:
 
 ```ts
 export default defineConfig({
@@ -63,7 +48,7 @@ The preview is served at `https://<owner>.github.io/<repo>/pr-preview/pr-<number
 ## Setup
 
 1. In the repository settings, under **Pages**, set the source to **Deploy from a branch** and pick `gh-pages`. The action creates the branch on the first deploy if it does not exist.
-2. Under **Actions > General > Workflow permissions**, allow read and write permissions, or keep the `permissions` block from the example above.
+2. Keep the `permissions` block from the example above, or allow read and write permissions under **Actions > General > Workflow permissions**.
 
 Previews from forks do not work: a `pull_request` run from a fork gets a read-only token and cannot push.
 
@@ -71,12 +56,18 @@ Previews from forks do not work: a `pull_request` run from a fork gets a read-on
 
 | Input | Default | Description |
 | --- | --- | --- |
-| `source-dir` | | Directory with the built site. Required to deploy. |
+| `working-directory` | `.` | Directory with `package.json` and the Vocs project. |
+| `node-version` | `22` | Node.js version to build with. |
+| `pnpm-version` | | pnpm version. Leave empty to read `packageManager` from `package.json`. |
+| `build-command` | `pnpm run docs:build` | Command that builds the site. It gets `BASE_PATH` and `GITHUB_TOKEN`. |
+| `verify-command` | | Optional command to run after the build. It gets the same environment. |
+| `source-dir` | `docs/dist/public` | Built output, relative to `working-directory`. |
 | `preview-branch` | `gh-pages` | Branch that GitHub Pages serves from. |
 | `umbrella-dir` | `pr-preview` | Folder on the preview branch that holds the PR previews. |
+| `base-path` | `/<repo>/<umbrella-dir>/pr-<N>` | `BASE_PATH` for the build. Set it when you serve Pages from a custom domain. |
 | `action` | `auto` | `deploy`, `remove`, or `auto`. `auto` removes the preview when the PR closes and deploys otherwise. |
 | `comment` | `true` | Post and update one sticky PR comment with the preview link. |
-| `token` | `github.token` | Token for the PR comment. It needs `pull-requests: write`. |
+| `token` | `github.token` | Token for the build and the PR comment. It needs `pull-requests: write`. |
 
 ## Outputs
 
@@ -84,12 +75,18 @@ Previews from forks do not work: a `pull_request` run from a fork gets a read-on
 | --- | --- |
 | `preview-url` | URL the preview is served at. |
 | `deployment-action` | What ran: `deploy` or `remove`. |
+| `base-path` | `BASE_PATH` the site was built with. |
 
 ## How it works
 
 - It checks out the preview branch in a temporary git worktree, replaces only `<umbrella-dir>/pr-<number>/`, and commits as `github-actions[bot]`. Other PRs' previews and the rest of the branch stay as they are.
 - If another run pushes to the preview branch first, it fetches, rebases its one commit on top, and tries again (up to 5 attempts).
 - The PR comment is found by a hidden marker, so each PR has one comment that is edited in place.
+
+## Versions
+
+- `v2` installs, builds and deploys.
+- `v1` only deploys a site you built in an earlier step (`with: source-dir: <folder>`).
 
 ## Development
 

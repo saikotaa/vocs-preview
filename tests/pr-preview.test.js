@@ -6,7 +6,7 @@ import { join } from "node:path"
 import { after, before, describe, test } from "node:test"
 import { Worker } from "node:worker_threads"
 
-import { deployOrRemove, resolveConfig, upsertComment } from "../pr-preview.mjs"
+import { deployOrRemove, resolveConfig, resolveMode, run, upsertComment } from "../pr-preview.mjs"
 
 const WORKER_URL = new URL("./deploy-worker.mjs", import.meta.url)
 
@@ -75,6 +75,36 @@ const cfgFor = (overrides = {}) => ({
     GITHUB_REPOSITORY: "acme/docs",
   }),
   ...overrides,
+})
+
+describe("resolveMode", () => {
+  const env = { PR_NUMBER: "42", GITHUB_REPOSITORY: "acme/docs" }
+
+  test("deploys by default with a PR-scoped BASE_PATH", () => {
+    assert.deepEqual(resolveMode({ ...env, EVENT_ACTION: "opened" }), { action: "deploy", basePath: "/docs/pr-preview/pr-42" })
+  })
+
+  test("removes on closed, without needing a build", () => {
+    assert.deepEqual(resolveMode({ ...env, EVENT_ACTION: "closed" }), { action: "remove", basePath: "/docs/pr-preview/pr-42" })
+  })
+
+  test("uses umbrella-dir and an explicit base-path", () => {
+    assert.equal(resolveMode({ ...env, INPUT_UMBRELLA_DIR: "/previews/" }).basePath, "/docs/previews/pr-42")
+    assert.equal(resolveMode({ ...env, INPUT_BASE_PATH: "/pr-preview/pr-42" }).basePath, "/pr-preview/pr-42")
+  })
+
+  test("validates like resolveConfig", () => {
+    assert.throws(() => resolveMode({ ...env, INPUT_ACTION: "ship" }), /unknown action/)
+    assert.throws(() => resolveMode({ ...env, PR_NUMBER: "" }), /invalid PR_NUMBER/)
+    assert.throws(() => resolveMode({ ...env, INPUT_UMBRELLA_DIR: "../x" }), /invalid umbrella-dir/)
+  })
+
+  test("`pr-preview.mjs mode` writes step outputs", async () => {
+    const out = join(scratch("out"), "github_output")
+    writeFileSync(out, "")
+    await run({ ...env, EVENT_ACTION: "closed", GITHUB_OUTPUT: out }, ["mode"])
+    assert.equal(readFileSync(out, "utf8"), "action=remove\nbase-path=/docs/pr-preview/pr-42\n")
+  })
 })
 
 describe("resolveConfig", () => {

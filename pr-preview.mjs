@@ -21,20 +21,44 @@ const remoteBranchExists = (branch, cwd) => {
   }
 }
 
-export function resolveConfig(env = process.env) {
-  let action = env.INPUT_ACTION || "auto"
-  if (action === "auto") action = env.EVENT_ACTION === "closed" ? "remove" : "deploy"
+const resolveAction = env => {
+  const action = env.INPUT_ACTION || "auto"
+  if (action === "auto") return env.EVENT_ACTION === "closed" ? "remove" : "deploy"
   if (action !== "deploy" && action !== "remove") {
     throw new Error(`unknown action "${action}" (want deploy, remove, or auto)`)
   }
+  return action
+}
 
+const resolvePr = env => {
   const pr = Number(env.PR_NUMBER)
   if (!Number.isInteger(pr) || pr <= 0) throw new Error(`invalid PR_NUMBER: ${env.PR_NUMBER}`)
+  return pr
+}
 
+const resolveUmbrella = env => {
   const umbrella = (env.INPUT_UMBRELLA_DIR || "pr-preview").replace(/^\/+|\/+$/g, "")
   if (!umbrella || umbrella.split("/").some(s => !s || s === "." || s === "..")) {
     throw new Error(`invalid umbrella-dir: "${env.INPUT_UMBRELLA_DIR}"`)
   }
+  return umbrella
+}
+
+// What the composite action needs before it builds: whether this run deploys
+// or removes, and the BASE_PATH the Vocs build should use.
+export function resolveMode(env = process.env) {
+  const action = resolveAction(env)
+  const pr = resolvePr(env)
+  const umbrella = resolveUmbrella(env)
+  const repo = (env.GITHUB_REPOSITORY || "owner/repo").split("/")[1]
+  const basePath = env.INPUT_BASE_PATH || `/${repo}/${umbrella}/pr-${pr}`
+  return { action, basePath }
+}
+
+export function resolveConfig(env = process.env) {
+  const action = resolveAction(env)
+  const pr = resolvePr(env)
+  const umbrella = resolveUmbrella(env)
 
   const sourceDir = env.INPUT_SOURCE_DIR ? resolve(env.INPUT_SOURCE_DIR) : ""
   if (action === "deploy" && (!sourceDir || !existsSync(sourceDir) || !statSync(sourceDir).isDirectory())) {
@@ -174,7 +198,14 @@ export async function upsertComment(cfg, { fetchImpl = fetch, now = new Date() }
   return { action: "skipped" }
 }
 
-export async function run(env = process.env) {
+export async function run(env = process.env, argv = process.argv.slice(2)) {
+  if (argv[0] === "mode") {
+    const { action, basePath } = resolveMode(env)
+    const lines = `action=${action}\nbase-path=${basePath}\n`
+    if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, lines)
+    else process.stdout.write(lines)
+    return
+  }
   const cfg = resolveConfig(env)
   if (cfg.outputFile) {
     appendFileSync(cfg.outputFile, `deployment-action=${cfg.action}\npreview-url=${cfg.url}\n`)
