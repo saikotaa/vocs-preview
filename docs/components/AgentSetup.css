@@ -28,8 +28,23 @@
 .agent-setup svg {
   flex-shrink: 0;
 }
-.agent-setup > svg:first-child {
-  color: var(--vocs-color-accent);
+.agent-setup-marks {
+  display: inline-flex;
+  align-items: center;
+}
+.agent-setup-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--vocs-background-color-surface);
+  border: 1.5px solid var(--vocs-background-color-primary);
+  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 18%, transparent);
+}
+.agent-setup-mark + .agent-setup-mark {
+  margin-left: -6px;
 }
 .agent-setup-state {
   display: inline-flex;

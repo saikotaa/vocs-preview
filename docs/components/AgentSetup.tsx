@@ -3,14 +3,20 @@
 import { useState } from 'react'
 import prompt from '../agent-setup-prompt.md?raw'
 import './AgentSetup.css'
+import { agentMarks } from './agentMarks'
 
 const COPIED_MS = 2000
 
-const SparkIcon = () => (
-  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
-    <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />
-  </svg>
+const AgentMarks = () => (
+  <span className="agent-setup-marks" aria-hidden="true">
+    {agentMarks.map(mark => (
+      <span key={mark.name} className="agent-setup-mark" title={mark.name}>
+        <svg viewBox="0 0 24 24" width="12" height="12" fill={mark.color}>
+          <path d={mark.path} fillRule={mark.evenOdd ? 'evenodd' : undefined} clipRule={mark.evenOdd ? 'evenodd' : undefined} />
+        </svg>
+      </span>
+    ))}
+  </span>
 )
 
 const CopyIcon = () => (
@@ -46,7 +52,7 @@ export const AgentSetup = () => {
       onClick={copy}
       title="Copy a setup prompt for Claude Code, Cursor, Codex or another coding agent"
     >
-      <SparkIcon />
+      <AgentMarks />
       <span>Set up with your agent</span>
       <span className="agent-setup-state" aria-live="polite">
         {copied ? <CheckIcon /> : <CopyIcon />}
