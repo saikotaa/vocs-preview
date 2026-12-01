@@ -122,6 +122,21 @@ describe("resolveMode", () => {
     await run({ ...env, EVENT_ACTION: "closed", GITHUB_OUTPUT: out }, ["mode"])
     assert.equal(readFileSync(out, "utf8"), "action=remove\nbase-path=/docs/pr-preview/pr-42\n")
   })
+
+  test("skips the deploy for a PR from a fork, and logs why", async () => {
+    const fork = { ...env, PR_HEAD_REPO: "someone/docs" }
+    assert.deepEqual(resolveMode({ ...fork, EVENT_ACTION: "opened" }), { action: "skip", basePath: "/docs/pr-preview/pr-42" })
+    assert.equal(resolveMode({ ...fork, EVENT_ACTION: "closed" }).action, "skip")
+    assert.equal(resolveMode({ ...env, PR_HEAD_REPO: "acme/docs", EVENT_ACTION: "opened" }).action, "deploy")
+    assert.equal(resolveMode({ ...fork, INPUT_ACTION: "deploy" }).action, "deploy")
+
+    const out = join(scratch("out"), "github_output")
+    writeFileSync(out, "")
+    const logs = []
+    await run({ ...fork, EVENT_ACTION: "opened", GITHUB_OUTPUT: out }, ["mode"], { log: m => logs.push(m) })
+    assert.equal(readFileSync(out, "utf8"), "action=skip\nbase-path=/docs/pr-preview/pr-42\n")
+    assert.match(logs.join("\n"), /::notice::No preview for PR #42: it comes from the fork someone\/docs/)
+  })
 })
 
 describe("resolveConfig", () => {

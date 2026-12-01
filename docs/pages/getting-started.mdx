@@ -118,4 +118,4 @@ Pass `verify-command` to run a command after the build, for example a link check
 
 ## Pull requests from forks
 
-Previews do not work for pull requests from forks. GitHub gives those runs a read-only token, so the action cannot push to `gh-pages` or comment.
+Pull requests from forks get no preview. GitHub gives a `pull_request` run from a fork a read-only token, so the action can't push to `gh-pages` or comment. It skips the deploy with a notice in the log and still builds the site, so the PR gets a build check. It does not use `pull_request_target`, which would run untrusted fork code with a write token.

@@ -25,7 +25,7 @@ All inputs are optional.
 | --- | --- | --- |
 | `preview-branch` | `gh-pages` | Branch that GitHub Pages serves from. |
 | `umbrella-dir` | `pr-preview` | Folder on the preview branch that holds the previews. |
-| `action` | `auto` | `deploy`, `remove`, `publish`, or `auto`. `auto` removes the preview when the PR closes, publishes the main site when there is no PR (such as a push to `main`), and deploys a preview otherwise. |
+| `action` | `auto` | `deploy`, `remove`, `publish`, or `auto`. `auto` removes the preview when the PR closes, publishes the main site when there is no PR (such as a push to `main`), skips the deploy for a PR from a fork (it still builds), and deploys a preview otherwise. |
 
 ## Pull request
 

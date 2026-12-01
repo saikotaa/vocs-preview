@@ -71,7 +71,9 @@ Close or merge the pull request. `saikotaa/vocs-preview` removes the preview fol
 
 ## Does it work with pull requests from forks?
 
-No. GitHub gives `pull_request` runs from forks a read-only token, so `saikotaa/vocs-preview` cannot push to `gh-pages` or post a comment.
+Not for the preview. GitHub gives a `pull_request` run from a fork a read-only token, so `saikotaa/vocs-preview` can't push to `gh-pages` or post a comment. Instead of failing, it skips the deploy with a notice in the run log and still builds the site (and runs `verify-command`), so the PR gets a build check.
+
+It does not use `pull_request_target` to work around this. That event runs with a write token, and building a fork's code with it would let anyone who opens a PR push to your repository.
 
 ## Does it work with a custom domain?
 
@@ -101,9 +103,11 @@ Yes. Set `working-directory` to the folder with `package.json` and the Vocs proj
 
 `saikotaa/vocs-preview` needs `contents: write` to push to `gh-pages` and `pull-requests: write` to post the comment. `deployments: write` adds the **View deployment** button. Without it, the action logs a warning and carries on.
 
-## What happens when two pushes land at once?
+## What happens when two pull requests deploy at the same time?
 
-The `concurrency` group in the workflow cancels the older run. If two runs still push to `gh-pages` at the same time, `saikotaa/vocs-preview` rebases its commit and retries, up to 5 times. See [How it works](/how-it-works).
+`saikotaa/vocs-preview` retries. Each run commits only its own `pr-preview/pr-<N>/` folder. If another run pushed to `gh-pages` first, the push is rejected, so the action fetches the branch, rebases its one commit on top and pushes again, up to 5 attempts with a growing wait. Because the runs touch different folders, the rebase doesn't conflict. The tests cover this with two deploys racing against a local repository.
+
+For two pushes to the same pull request, the `concurrency` group in the workflow cancels the older run. See [How it works](/how-it-works).
 
 ## Is there a GitHub Action for Vocs PR previews?
 
