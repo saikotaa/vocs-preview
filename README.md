@@ -7,7 +7,7 @@
 
 A reusable GitHub Action that deploys a preview of your [Vocs](https://vocs.dev) docs for each pull request.
 
-On every push to a PR, it installs your dependencies with pnpm, builds the site with a PR-scoped `BASE_PATH`, publishes it to `gh-pages` under `pr-preview/pr-<number>/`, and posts one PR comment with the link. When the PR closes, it skips the setup and build, removes the preview, and updates the comment.
+On every push to a PR, it installs your dependencies with pnpm, builds the site with a PR-scoped `BASE_PATH`, and publishes it to `gh-pages` under `pr-preview/pr-<number>/`. One PR comment shows the status (building, ready or failed) with the preview link, and a GitHub deployment adds a **View deployment** button to the PR. When the PR closes, it skips the setup and build, removes the preview, marks the deployment inactive, and updates the comment.
 
 Besides `pnpm/action-setup` and `actions/setup-node` (used only to build), it uses no other actions. Deploy, retry, cleanup and the PR comment run in one dependency-free Node.js script.
 
@@ -24,6 +24,7 @@ on:
 permissions:
   contents: write        # push to gh-pages
   pull-requests: write   # post the preview comment
+  deployments: write     # show "View deployment" on the PR
 
 concurrency:
   group: docs-preview-${{ github.event.pull_request.number }}
@@ -72,6 +73,7 @@ Previews from forks do not work: a `pull_request` run from a fork gets a read-on
 | `base-path` | `/<repo>/<umbrella-dir>/pr-<N>` | `BASE_PATH` for the build. Set it when you serve Pages from a custom domain. |
 | `action` | `auto` | `deploy`, `remove`, or `auto`. `auto` removes the preview when the PR closes and deploys otherwise. |
 | `comment` | `true` | Post and update one sticky PR comment with the preview link. |
+| `deployment` | `true` | Record a GitHub deployment for each PR, in an environment named `<umbrella-dir>/pr-<N>`. Needs `deployments: write`. Without that permission, the action logs a warning and carries on. |
 | `token` | `github.token` | Token for the build and the PR comment. It needs `pull-requests: write`. |
 
 ## Outputs
@@ -86,7 +88,14 @@ Previews from forks do not work: a `pull_request` run from a fork gets a read-on
 
 - It checks out the preview branch in a temporary git worktree, replaces only `<umbrella-dir>/pr-<number>/`, and commits as `github-actions[bot]`. Other PRs' previews and the rest of the branch stay as they are.
 - If another run pushes to the preview branch first, it fetches, rebases its one commit on top, and tries again (up to 5 attempts).
-- The PR comment is found by a hidden marker, so each PR has one comment that is edited in place.
+- The PR comment is found by a hidden marker, so each PR has one comment that is edited in place:
+
+  | Deployment | Preview | Updated (UTC) |
+  | :--- | :--- | :--- |
+  | 🟢 Ready | Preview | Dec 1, 2026 9:05am |
+
+  It shows 🟡 Building as soon as the run starts, then 🟢 Ready or 🔴 Failed, and ⚪ Removed after the PR closes. A run that is cancelled by a newer push leaves the comment to the newer run.
+- Each PR gets its own deployment environment, because GitHub marks older deployments in a shared environment inactive. The environments stay listed under **Settings > Environments** after the PR closes; you can delete them there.
 
 ## Versions
 

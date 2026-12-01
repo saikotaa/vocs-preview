@@ -52,8 +52,12 @@ inputs:
     description: Post and update a sticky PR comment with the preview link.
     required: false
     default: 'true'
+  deployment:
+    description: Record a GitHub deployment per PR so the PR shows a View deployment button (needs deployments write).
+    required: false
+    default: 'true'
   token:
-    description: GitHub token for build-time API access and the PR comment (needs pull-requests write).
+    description: GitHub token for the build, the PR comment (pull-requests write) and the deployment (deployments write).
     required: false
     default: ${{ github.token }}
 
@@ -81,6 +85,23 @@ runs:
         INPUT_BASE_PATH: ${{ inputs.base-path }}
         EVENT_ACTION: ${{ github.event.action }}
         PR_NUMBER: ${{ github.event.pull_request.number }}
+
+    - id: start
+      name: Mark the preview as building
+      if: steps.mode.outputs.action == 'deploy'
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/pr-preview.mjs" start
+      env:
+        INPUT_ACTION: deploy
+        INPUT_SOURCE_DIR: ${{ inputs.working-directory }}/${{ inputs.source-dir }}
+        INPUT_PREVIEW_BRANCH: ${{ inputs.preview-branch }}
+        INPUT_UMBRELLA_DIR: ${{ inputs.umbrella-dir }}
+        INPUT_COMMENT: ${{ inputs.comment }}
+        INPUT_DEPLOYMENT: ${{ inputs.deployment }}
+        GITHUB_TOKEN: ${{ inputs.token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        EVENT_ACTION: ${{ github.event.action }}
 
     - name: Set up pnpm
       if: steps.mode.outputs.action == 'deploy'
@@ -127,10 +148,32 @@ runs:
       run: node "$GITHUB_ACTION_PATH/pr-preview.mjs"
       env:
         INPUT_ACTION: ${{ steps.mode.outputs.action }}
+        DEPLOYMENT_ID: ${{ steps.start.outputs.deployment-id }}
         INPUT_SOURCE_DIR: ${{ inputs.working-directory }}/${{ inputs.source-dir }}
         INPUT_PREVIEW_BRANCH: ${{ inputs.preview-branch }}
         INPUT_UMBRELLA_DIR: ${{ inputs.umbrella-dir }}
         INPUT_COMMENT: ${{ inputs.comment }}
+        INPUT_DEPLOYMENT: ${{ inputs.deployment }}
+        GITHUB_TOKEN: ${{ inputs.token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        EVENT_ACTION: ${{ github.event.action }}
+
+    # Runs when setup, install, build, verify or publish fails. A run that is
+    # cancelled because a newer push superseded it does not run this step, so
+    # it never overwrites the newer run's status.
+    - name: Mark the preview as failed
+      if: failure() && steps.mode.outputs.action == 'deploy'
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/pr-preview.mjs" failed
+      env:
+        INPUT_ACTION: deploy
+        DEPLOYMENT_ID: ${{ steps.start.outputs.deployment-id }}
+        INPUT_SOURCE_DIR: ${{ inputs.working-directory }}/${{ inputs.source-dir }}
+        INPUT_PREVIEW_BRANCH: ${{ inputs.preview-branch }}
+        INPUT_UMBRELLA_DIR: ${{ inputs.umbrella-dir }}
+        INPUT_COMMENT: ${{ inputs.comment }}
+        INPUT_DEPLOYMENT: ${{ inputs.deployment }}
         GITHUB_TOKEN: ${{ inputs.token }}
         PR_NUMBER: ${{ github.event.pull_request.number }}
         PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
