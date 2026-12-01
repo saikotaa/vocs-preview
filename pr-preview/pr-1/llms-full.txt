@@ -117,6 +117,34 @@ on:
 
 The preview link in the comment works once GitHub Pages has published the branch, usually within a minute.
 
+## Publish the main site too
+
+The same action publishes your main docs site. When a run has no pull request, such as a push to `main`, it builds with `BASE_PATH=/<repo>` and replaces the root of `gh-pages`. It keeps the PR previews and a `CNAME` file, and it skips the comment and the deployment.
+
+```yaml [.github/workflows/docs.yml]
+name: Docs
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: docs-publish
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: saikotaa/vocs-preview@v2
+```
+
+The site is then served at `https://<owner>.github.io/<repo>/`.
+
 ## Run a check after the build
 
 Pass `verify-command` to run a command after the build, for example a link checker. If it fails, the comment shows 🔴 Failed and nothing is deployed.
@@ -147,7 +175,7 @@ All inputs are optional.
 | `build-command` | `pnpm run docs:build` | Command that builds the site. It gets `BASE_PATH` and `GITHUB_TOKEN`. |
 | `verify-command` | | Command to run after the build. It gets the same environment. |
 | `source-dir` | `docs/dist/public` | Built output, relative to `working-directory`. |
-| `base-path` | `/<repo>/<umbrella-dir>/pr-<N>` | `BASE_PATH` for the build. Set it when GitHub Pages serves a custom domain. |
+| `base-path` | `/<repo>/<umbrella-dir>/pr-<N>`, or `/<repo>` for the main site | `BASE_PATH` for the build. Set it when GitHub Pages serves a custom domain. |
 
 ## Publish
 
@@ -155,7 +183,7 @@ All inputs are optional.
 | --- | --- | --- |
 | `preview-branch` | `gh-pages` | Branch that GitHub Pages serves from. |
 | `umbrella-dir` | `pr-preview` | Folder on the preview branch that holds the previews. |
-| `action` | `auto` | `deploy`, `remove`, or `auto`. `auto` removes the preview when the PR closes and deploys otherwise. |
+| `action` | `auto` | `deploy`, `remove`, `publish`, or `auto`. `auto` removes the preview when the PR closes, publishes the main site when there is no PR (such as a push to `main`), and deploys a preview otherwise. |
 
 ## Pull request
 
@@ -169,8 +197,8 @@ All inputs are optional.
 
 | Output | Description |
 | --- | --- |
-| `preview-url` | URL the preview is served at. |
-| `deployment-action` | What ran: `deploy` or `remove`. |
+| `preview-url` | URL the preview, or the main site, is served at. |
+| `deployment-action` | What ran: `deploy`, `remove` or `publish`. |
 | `base-path` | `BASE_PATH` the site was built with. |
 
 Use an output in a later step:
@@ -224,11 +252,11 @@ The action is a composite action. Every step except the pnpm and Node.js setup r
 
 | # | Step | Runs when | What it does |
 | --- | --- | --- | --- |
-| 1 | Resolve | Always | Decides `deploy` or `remove` (`remove` when the PR closes) and works out `BASE_PATH`. |
+| 1 | Resolve | Always | Decides `deploy`, `remove` (the PR closed) or `publish` (no PR, such as a push to `main`), and works out `BASE_PATH`. |
 | 2 | Start | Deploy | Sets the comment to 🟡 Building. Creates a deployment and sets it to in progress. |
-| 3 | Set up | Deploy | Installs pnpm and Node.js, then runs `pnpm install --frozen-lockfile`. |
-| 4 | Build | Deploy | Runs `build-command`, then `verify-command` if you set one. |
-| 5 | Publish | Always | Deploy: copies the build to `gh-pages`, sets the comment to 🟢 Ready, and sets the deployment to success. Remove: deletes the folder, sets the comment to ⚪ Removed, and marks the deployments inactive. |
+| 3 | Set up | Deploy, publish | Installs pnpm and Node.js, then runs `pnpm install --frozen-lockfile`. |
+| 4 | Build | Deploy, publish | Runs `build-command`, then `verify-command` if you set one. |
+| 5 | Publish | Always | Deploy: copies the build to `gh-pages`, sets the comment to 🟢 Ready, and sets the deployment to success. Remove: deletes the folder, sets the comment to ⚪ Removed, and marks the deployments inactive. Publish: replaces the root of `gh-pages`, keeping `pr-preview/` and `CNAME`. |
 | 6 | Failed | Deploy, after a failed step | Sets the comment to 🔴 Failed and the deployment to failure. |
 
 ## The comment

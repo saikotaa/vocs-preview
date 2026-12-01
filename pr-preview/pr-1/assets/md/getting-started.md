@@ -67,6 +67,34 @@ on:
 
 The preview link in the comment works once GitHub Pages has published the branch, usually within a minute.
 
+## Publish the main site too
+
+The same action publishes your main docs site. When a run has no pull request, such as a push to `main`, it builds with `BASE_PATH=/<repo>` and replaces the root of `gh-pages`. It keeps the PR previews and a `CNAME` file, and it skips the comment and the deployment.
+
+```yaml [.github/workflows/docs.yml]
+name: Docs
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: docs-publish
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: saikotaa/vocs-preview@v2
+```
+
+The site is then served at `https://<owner>.github.io/<repo>/`.
+
 ## Run a check after the build
 
 Pass `verify-command` to run a command after the build, for example a link checker. If it fails, the comment shows 🔴 Failed and nothing is deployed.

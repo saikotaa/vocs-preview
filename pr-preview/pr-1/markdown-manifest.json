@@ -2,12 +2,12 @@
   "version": 1,
   "files": {
     "/changelog.md": "3e21e224a165692c71e3da1e61c0114b376c0d464df2b5fc1a47f8107f5fd76c",
-    "/configuration.md": "ae81fe4b2013cc0ef4611bc0088dbfaef55f68f9369cd5cfc8a6f34388a14f0f",
+    "/configuration.md": "11aaf556dd65092954f0f212b9a8deadf386fb2448ba48abb2087d0f2e9010e3",
     "/contributing.md": "9746ba4cc87834a17f4c2b5c4a1a9581c43c21373a118c17540f6f4f42921092",
-    "/getting-started.md": "aa6af44b35431c96ce9541442cd83760d4467937e3d9be63894208c156e47b3b",
-    "/how-it-works.md": "502ac224b35cd1ac8df24b49393b50c2956942b72ba5af1866e0583fa6e55728",
+    "/getting-started.md": "6bba9aeaf9f6a78fd3f11683aac3087c9496548b31a28a8a01717946f75a5ff5",
+    "/how-it-works.md": "f5f22fa1172a9056e9a9f5d1d48225d1a22216125e7385ea354854e69752d3b9",
     "/index.md": "aee43345622965b4fd723910395448fc7cab39dd09ec3df715c371e1c4e1eeef",
-    "/llms-full.txt": "cecabe09bce721452832146faa8a36381f09e16e7f3b86bf158433b8cfb50a33",
+    "/llms-full.txt": "5274366f0664856d97a3dea27fd8ff2cf5bab807927ff2b107ab52a33ad77b3d",
     "/llms.txt": "b1e820740b4f34ff5c424092305124dbd5eca52c67031139ae7db3aefa1d6932",
     "/troubleshooting.md": "cfaaac28cd0fd0c2fe673ebe696e046d16bb4d9c80314ec039bdcd6bae5f83eb"
   }
