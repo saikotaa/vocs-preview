@@ -1,0 +1,54 @@
+<!DOCTYPE html><html data-vocs="true" lang="en" style="color-scheme:light dark;--vocs-color-accent:light-dark(#6E56F7, #9B8AFF)"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="preload" href="/vocs-preview/assets/index-D7gJyZy_.css" as="style"/><link rel="preload" href="/vocs-preview/assets/vocs-group-icons-bf6b457d4fde.css" as="style"/><link rel="modulepreload" href="/vocs-preview/assets/entry.server-BivbrS8m.js" crossorigin="" fetchPriority="low"/><link rel="modulepreload" href="/vocs-preview/assets/index-BB7zVXb_.js" crossorigin=""/><link rel="modulepreload" href="/vocs-preview/assets/Head-ClLC7Gu3.js" crossorigin="" fetchPriority="low"/><link rel="modulepreload" href="/vocs-preview/assets/main-Dl9pTIzi.js" crossorigin="" fetchPriority="low"/><link rel="modulepreload" href="/vocs-preview/assets/MdxPageContext-BWCf34OR.js" crossorigin="" fetchPriority="low"/><link rel="modulepreload" href="/vocs-preview/assets/useConfig-B56ljsAL.js" crossorigin="" fetchPriority="low"/><link rel="modulepreload" href="/vocs-preview/assets/Root.client-z3yoQVt0.js" crossorigin="" fetchPriority="low"/><link rel="modulepreload" href="/vocs-preview/assets/context-Bm6Djcci-DsiIvehT.js" crossorigin="" fetchPriority="low"/><link rel="modulepreload" href="/vocs-preview/assets/anchor-navigation.client-Dajxwjuw.js" crossorigin="" fetchPriority="low"/><meta name="generator" content="Waku"/><meta name="color-scheme" content="light dark"/><title>vocs-preview</title><link rel="canonical" href="https://saikotaa.github.io/vocs-preview/_root.d"/><link rel="icon" href="/vocs-preview/mark-light.svg" type="image/svg+xml"/><link rel="icon" href="/vocs-preview/mark-dark.svg" type="image/svg+xml" media="(prefers-color-scheme: dark)"/><meta name="robots" content="index, follow"/><meta name="description" content="A reusable GitHub Action that builds your Vocs docs and deploys a preview for every pull request to GitHub Pages."/><meta property="og:type" content="website"/><meta property="og:title" content="vocs-preview"/><meta property="og:site_name" content="vocs-preview"/><meta property="og:url" content="https://saikotaa.github.io/vocs-preview/_root.d"/><meta property="og:description" content="A reusable GitHub Action that builds your Vocs docs and deploys a preview for every pull request to GitHub Pages."/><meta property="og:image" content="https://saikotaa.github.io/vocs-preview/og.png"/><meta name="twitter:card" content="summary_large_image"/><meta name="twitter:title" content="vocs-preview"/><meta name="twitter:description" content="A reusable GitHub Action that builds your Vocs docs and deploys a preview for every pull request to GitHub Pages."/><meta name="twitter:image" content="https://saikotaa.github.io/vocs-preview/og.png"/><link rel="stylesheet" href="/vocs-preview/assets/index-D7gJyZy_.css"/><link rel="stylesheet" href="/vocs-preview/assets/vocs-group-icons-bf6b457d4fde.css"/><script>(function(){try{var e=document.documentElement;var s=function(t){e.setAttribute('data-vocs-theme',t);e.style.colorScheme=t};var t=localStorage.getItem('vocs-theme');if(t==='light'||t==='dark'){s(t)}else if(window.matchMedia('(prefers-color-scheme:dark)').matches){s('dark')}else if(window.matchMedia('(prefers-color-scheme:light)').matches){s('light')}else{s('dark')}}catch(e){}})()</script><base href="https://saikotaa.github.io"/></head><body data-version="1.0"><html data-vocs="true" lang="en" style="color-scheme:light dark;--vocs-color-accent:light-dark(#6E56F7, #9B8AFF)"><head><link rel="stylesheet" href="/vocs-preview/assets/index-D7gJyZy_.css"/><link rel="stylesheet" href="/vocs-preview/assets/vocs-group-icons-bf6b457d4fde.css"/><script>(function(){try{var e=document.documentElement;var s=function(t){e.setAttribute('data-vocs-theme',t);e.style.colorScheme=t};var t=localStorage.getItem('vocs-theme');if(t==='light'||t==='dark'){s(t)}else if(window.matchMedia('(prefers-color-scheme:dark)').matches){s('dark')}else if(window.matchMedia('(prefers-color-scheme:light)').matches){s('light')}else{s('dark')}}catch(e){}})()</script><base href="https://saikotaa.github.io"/></head><body data-version="1.0"></body></html><script id="_R_">{
+let leaving = false;
+window.addEventListener('beforeunload', function () {
+leaving = true;
+});
+window.addEventListener('pageshow', function (e) {
+if (e.persisted) {
+leaving = false;
+}
+});
+window.addEventListener('vite:preloadError', function (e) {
+if (leaving) {
+return;
+}
+var key = 'waku:preload-error-build-id';
+var canRetry = false;
+try {
+canRetry = sessionStorage.getItem(key) !== "KnFTcQDG";
+sessionStorage.setItem(key, "KnFTcQDG");
+} catch {
+canRetry = false;
+}
+if (!canRetry) {
+return;
+}
+e.preventDefault();
+var reload = function () {
+window.location.reload();
+};
+if (document.readyState === 'loading') {
+document.addEventListener('DOMContentLoaded', reload);
+} else {
+reload();
+}
+});
+}
+globalThis.__WAKU_HYDRATE__ = true;
+globalThis.__WAKU_INITIAL_RSC__ = (() => {const e = {};e.response = Promise.resolve(new Response(new ReadableStream({start(c) {const d = (window.__FLIGHT_DATA ||= []);const t = new TextEncoder();const f = (s) => c.enqueue(typeof s === 'string' ? t.encode(s) : s);d.forEach(f);d.length = 0;d.push = f;const close = () => c.close();if (document.readyState === 'loading') {document.addEventListener('DOMContentLoaded', close);} else {close();}}})));return e;})();import("/vocs-preview/assets/index-BB7zVXb_.js").catch((err) => {
+    var e = new Event('vite:preloadError', { cancelable: true });
+    e.payload = err;
+    window.dispatchEvent(e);
+    if (!e.defaultPrevented) {
+      throw err;
+    }
+  });
+globalThis.__WAKU_ROUTER_PREFETCH__ = (path, callback) => {
+  const ids = ["/vocs-preview/assets/Head-ClLC7Gu3.js","/vocs-preview/assets/index-BB7zVXb_.js","/vocs-preview/assets/main-Dl9pTIzi.js","/vocs-preview/assets/MdxPageContext-BWCf34OR.js","/vocs-preview/assets/useConfig-B56ljsAL.js","/vocs-preview/assets/Root.client-z3yoQVt0.js","/vocs-preview/assets/context-Bm6Djcci-DsiIvehT.js","/vocs-preview/assets/anchor-navigation.client-Dajxwjuw.js","/vocs-preview/assets/entry.server-BivbrS8m.js","/vocs-preview/assets/Layout.client-BPoW1wzK.js","/vocs-preview/assets/external-link-Dsh44CYF.js","/vocs-preview/assets/Link-CBGt-Thi.js","/vocs-preview/assets/clsx-BozKhuV_.js","/vocs-preview/assets/x-owohtZLY.js","/vocs-preview/assets/Changelog.client-Cmmj_vP7.js","/vocs-preview/assets/CodeToHtml.client-hizZUd-O.js"];
+  const indexesByRegExp = {"^/404$":[0,1,2,3,4,5,6,7,8],"^/404\\.d$":[8,1,0,2,3,4,5,6,7],"^/contributing$":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],"^/how-it-works$":[0,1,2,3,4,5,6,7,8,9,10,11,12,13],"^/troubleshooting$":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],"^/configuration$":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],"^/getting-started$":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],"^/$":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],"^/_root\\.d$":[0,1,2,3,4,5,6,7,8],"^/changelog$":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]};
+  const key = Object.keys(indexesByRegExp).find((key) => new RegExp(key).test(path));
+  for (const idx of indexesByRegExp[key] || []) {
+    callback(ids[idx]);
+  }
+};
+</script><script>(self.__FLIGHT_DATA||=[]).push("1:I[\"9dc065fd41d2\",[],\"Head\",1]\n2:I[\"c3b621804ac5\",[],\"Root_client\",1]\n3:\"Children_UNSTABLE\"\n4:I[\"cf187f3afe9a\",[],\"$3\",1]\n5:\"ScrollRestoration\"\n6:I[\"49109db218fa\",[],\"$5\",1]\n7:I[\"cf187f3afe9a\",[],\"Slot_UNSTABLE\",1]\n:HL[\"/vocs-preview/assets/index-D7gJyZy_.css\",\"style\"]\n:HL[\"/vocs-preview/assets/vocs-group-icons-bf6b457d4fde.css\",\"style\"]\n0:{\"root\":[[\"$undefined\"],[\"$\",\"html\",null,{\"data-vocs\":true,\"lang\":\"en\",\"style\":{\"colorScheme\":\"light dark\",\"--vocs-color-accent\":\"light-dark(#6E56F7, #9B8AFF)\"},\"suppressHydrationWarning\":true,\"children\":[[\"$\",\"head\",null,{\"children\":[[\"$\",\"meta\",null,{\"charSet\":\"utf-8\"}],[\"$\",\"meta\",null,{\"name\":\"viewport\",\"content\":\"width=device-width, initial-scale=1\"}],[\"$\",\"link\",null,{\"rel\":\"stylesheet\",\"href\":\"/vocs-preview/assets/index-D7gJyZy_.css\"}],\"$undefined\",[\"$\",\"link\",null,{\"rel\":\"stylesheet\",\"href\":\"/vocs-preview/assets/vocs-group-icons-bf6b457d4fde.css\"}],[\"$\",\"$L1\",null,{\"includeJsonLd\":false}]]}],[\"$\",\"body\",null,{\"data-version\":\"1.0\",\"children\":[[\"$\",\"$L2\",null,{\"children\":[\"$\",\"$L4\",null,{}]}],[\"$\",\"$L6\",null,{}]]}]]}]],\"route:/_root.d\":[\"$\",\"$L7\",null,{\"id\":\"page:/_root.d\"}],\"page:/_root.d\":[[\"$undefined\"],[\"$\",\"html\",null,{\"data-vocs\":true,\"lang\":\"en\",\"style\":{\"colorScheme\":\"light dark\",\"--vocs-color-accent\":\"light-dark(#6E56F7, #9B8AFF)\"},\"suppressHydrationWarning\":true,\"children\":[[\"$\",\"head\",null,{\"children\":[[\"$\",\"meta\",null,{\"charSet\":\"utf-8\"}],[\"$\",\"meta\",null,{\"name\":\"viewport\",\"content\":\"width=device-width, initial-scale=1\"}],[\"$\",\"link\",null,{\"rel\":\"stylesheet\",\"href\":\"/vocs-preview/assets/index-D7gJyZy_.css\"}],\"$undefined\",[\"$\",\"link\",null,{\"rel\":\"stylesheet\",\"href\":\"/vocs-preview/assets/vocs-group-icons-bf6b457d4fde.css\"}],[\"$\",\"$L1\",null,{\"includeJsonLd\":false}]]}],[\"$\",\"body\",null,{\"data-version\":\"1.0\",\"children\":[[\"$\",\"$L2\",null,{\"children\":[\"$\",\"$L4\",null,{}]}],[\"$\",\"$L6\",null,{}]]}]]}]],\"ROUTE\":[\"/_root.d\",\"\"],\"HAS404\":true,\"IS_STATIC\":true,\"INTENT\":null,\"_buildId\":\"KnFTcQDG\",\"_etags\":{\"root\":1,\"route:/_root.d\":1,\"page:/_root.d\":1}}\n")</script></body></html>
