@@ -93,6 +93,10 @@ Previews from forks do not work: a `pull_request` run from a fork gets a read-on
 - `v2` installs, builds and deploys.
 - `v1` only deploys a site you built in an earlier step (`with: source-dir: <folder>`).
 
+## Releasing
+
+Bump `version` in `package.json` and push to `main`. The release workflow runs the tests, tags `vX.Y.Z`, moves the major tag (such as `v2`), and creates a GitHub release with generated notes. If the tag already exists, it does nothing.
+
 ## Development
 
 ```sh
