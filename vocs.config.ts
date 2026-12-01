@@ -65,6 +65,7 @@ export default defineConfig({
     { text: 'Getting started', link: '/getting-started' },
     { text: 'Changelog', link: '/changelog' },
     { text: 'Marketplace', link: 'https://github.com/marketplace/actions/vocs-pr-preview' },
+    { text: 'GitHub', link: 'https://github.com/saikotaa/vocs-preview' },
   ],
   sidebar: [
     {

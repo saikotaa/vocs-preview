@@ -1,0 +1,9 @@
+/* Show the copy button on every code block, not only on hover, so it is
+   easy to find and works on touch screens. */
+button[aria-label='Copy code'] {
+  opacity: 0.7;
+}
+button[aria-label='Copy code']:hover,
+button[aria-label='Copy code'][data-copied='true'] {
+  opacity: 1;
+}
