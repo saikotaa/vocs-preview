@@ -2,16 +2,13 @@
 
 A reusable GitHub Action that builds your Vocs docs and deploys a preview for every pull request to GitHub Pages.
 
-<!--
-Sitemap:
-- [vocs-preview](/index.md): A reusable GitHub Action that builds your Vocs docs and deploys a preview for every pull request to GitHub Pages.
-- [Getting started](/getting-started.md): Add the vocs-preview workflow to your repository, set the Vocs base path, and turn on GitHub Pages.
-- [Configuration](/configuration.md): Every input and output of the vocs-preview GitHub Action, with their defaults.
-- [How it works](/how-it-works.md): The steps vocs-preview runs, how the PR comment and GitHub deployment change, and how concurrent runs are handled.
-- [Troubleshooting](/troubleshooting.md): Fixes for common vocs-preview problems, such as a 404 preview, unstyled pages, a missing View deployment button, or permission errors.
-- [Contributing](/contributing.md): Run the vocs-preview tests and docs site locally, and cut a release.
-- [Changelog](/changelog.md): Every vocs-preview release, from the GitHub releases.
--->
+- [vocs-preview](https://saikotaa.github.io/vocs-preview/pr-preview/pr-2/index.md): A reusable GitHub Action that builds your Vocs docs and deploys a preview for every pull request to GitHub Pages.
+- [Getting started](https://saikotaa.github.io/vocs-preview/pr-preview/pr-2/getting-started.md): Add the vocs-preview workflow to your repository, set the Vocs base path, and turn on GitHub Pages.
+- [Configuration](https://saikotaa.github.io/vocs-preview/pr-preview/pr-2/configuration.md): Every input and output of the vocs-preview GitHub Action, with their defaults.
+- [How it works](https://saikotaa.github.io/vocs-preview/pr-preview/pr-2/how-it-works.md): The steps vocs-preview runs, how the PR comment and GitHub deployment change, and how concurrent runs are handled.
+- [Troubleshooting](https://saikotaa.github.io/vocs-preview/pr-preview/pr-2/troubleshooting.md): Fixes for common vocs-preview problems, such as a 404 preview, unstyled pages, a missing View deployment button, or permission errors.
+- [Contributing](https://saikotaa.github.io/vocs-preview/pr-preview/pr-2/contributing.md): Run the vocs-preview tests and docs site locally, and cut a release.
+- [Changelog](https://saikotaa.github.io/vocs-preview/pr-preview/pr-2/changelog.md): Every vocs-preview release, from the GitHub releases.
 
 <!-- Source: / -->
 
@@ -42,9 +39,9 @@ Built from `0123456`.
 
 ## Next steps
 
-* [Getting started](/getting-started): add the workflow and turn on GitHub Pages.
-* [Configuration](/configuration): every input and output.
-* [How it works](/how-it-works): the steps, the comment states, and the deployments.
+* [Getting started](https://saikotaa.github.io/vocs-preview/pr-preview/pr-2/getting-started): add the workflow and turn on GitHub Pages.
+* [Configuration](https://saikotaa.github.io/vocs-preview/pr-preview/pr-2/configuration): every input and output.
+* [How it works](https://saikotaa.github.io/vocs-preview/pr-preview/pr-2/how-it-works): the steps, the comment states, and the deployments.
 
 <!-- Source: /getting-started -->
 
@@ -360,7 +357,7 @@ pnpm docs:dev
 
 1. Bump `version` in `package.json`: patch for fixes, minor for new backward-compatible features, major for breaking changes.
 2. Merge to `main`. The release workflow runs the tests, tags `vX.Y.Z`, moves the major tag (such as `v2`), and creates a GitHub release.
-3. The release workflow then rebuilds this site, so the [Changelog](/changelog) shows the new release.
+3. The release workflow then rebuilds this site, so the [Changelog](https://saikotaa.github.io/vocs-preview/pr-preview/pr-2/changelog) shows the new release.
 4. To publish the version on the GitHub Marketplace, edit the release on GitHub and select **Publish this Action to the GitHub Marketplace**.
 
 <!-- Source: /changelog -->

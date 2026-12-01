@@ -25,6 +25,6 @@ Built from `0123456`.
 
 ## Next steps
 
-* [Getting started](/getting-started): add the workflow and turn on GitHub Pages.
-* [Configuration](/configuration): every input and output.
-* [How it works](/how-it-works): the steps, the comment states, and the deployments.
+* [Getting started](https://saikotaa.github.io/vocs-preview/pr-preview/pr-2/getting-started): add the workflow and turn on GitHub Pages.
+* [Configuration](https://saikotaa.github.io/vocs-preview/pr-preview/pr-2/configuration): every input and output.
+* [How it works](https://saikotaa.github.io/vocs-preview/pr-preview/pr-2/how-it-works): the steps, the comment states, and the deployments.
