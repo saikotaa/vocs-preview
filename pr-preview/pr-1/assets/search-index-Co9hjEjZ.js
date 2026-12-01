@@ -1,0 +1,1 @@
+var e=async()=>JSON.stringify(await(await fetch(`/vocs-preview/pr-preview/pr-1/assets/search-index-9e1433e22533.json`)).json());export{e as getSearchIndex};
