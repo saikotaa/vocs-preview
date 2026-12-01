@@ -1,0 +1,11 @@
+# vocs-preview
+
+A reusable GitHub Action that builds your Vocs docs and deploys a preview for every pull request to GitHub Pages.
+
+- [vocs-preview](/index.md): A reusable GitHub Action that builds your Vocs docs and deploys a preview for every pull request to GitHub Pages.
+- [Getting started](/getting-started.md): Add the vocs-preview workflow to your repository, set the Vocs base path, and turn on GitHub Pages.
+- [Configuration](/configuration.md): Every input and output of the vocs-preview GitHub Action, with their defaults.
+- [How it works](/how-it-works.md): The steps vocs-preview runs, how the PR comment and GitHub deployment change, and how concurrent runs are handled.
+- [Troubleshooting](/troubleshooting.md): Fixes for common vocs-preview problems, such as a 404 preview, unstyled pages, a missing View deployment button, or permission errors.
+- [Contributing](/contributing.md): Run the vocs-preview tests and docs site locally, and cut a release.
+- [Changelog](/changelog.md): Every vocs-preview release, from the GitHub releases.
