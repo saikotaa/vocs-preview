@@ -7,6 +7,8 @@
 
 A reusable GitHub Action that deploys a preview of your [Vocs](https://vocs.dev) docs for each pull request.
 
+**Docs:** https://saikotaa.github.io/vocs-preview/
+
 On every push to a PR, it installs your dependencies with pnpm, builds the site with a PR-scoped `BASE_PATH`, and publishes it to `gh-pages` under `pr-preview/pr-<number>/`. One PR comment shows the status (building, ready or failed) with the preview link, and a GitHub deployment adds a **View deployment** button to the PR. When the PR closes, it skips the setup and build, removes the preview, marks the deployment inactive, and updates the comment.
 
 Besides `pnpm/action-setup` and `actions/setup-node` (used only to build), it uses no other actions. Deploy, retry, cleanup and the PR comment run in one dependency-free Node.js script.
@@ -109,12 +111,13 @@ Bump `version` in `package.json` and push to `main`. The release workflow runs t
 ## Development
 
 ```sh
-npm test
+npm test          # unit tests, no install needed
+pnpm install
+pnpm docs:dev     # the docs site, at http://localhost:5173/vocs-preview/
 ```
 
 The tests run deploys against a local bare repository, including a push race between two runs, and test the PR comment with a mock `fetch`.
 
-See [docs/TESTING.md](docs/TESTING.md) for how the action runs and a checklist for testing a change on a real pull request.
 
 ## License
 

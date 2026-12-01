@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process"
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs"
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -118,6 +118,12 @@ export async function deployOrRemove(cfg, { cwd = process.cwd(), maxAttempts = 5
     }
 
     git(["add", "--all", "--", cfg.dir], work)
+    // GitHub Pages runs Jekyll unless the branch has .nojekyll, and Jekyll
+    // drops files that start with "_", which static site builds often use.
+    if (cfg.action === "deploy" && !existsSync(join(work, ".nojekyll"))) {
+      writeFileSync(join(work, ".nojekyll"), "")
+      git(["add", "--", ".nojekyll"], work)
+    }
     try {
       git(["diff", "--cached", "--quiet"], work)
       return { changed: false, attempts: 0, message: `${cfg.dir} is already up to date on ${cfg.branch}` }

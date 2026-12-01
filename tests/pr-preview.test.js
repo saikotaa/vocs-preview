@@ -190,10 +190,20 @@ describe("deployOrRemove", () => {
     assert.equal(result.changed, true)
     assert.equal(result.attempts, 1)
     assert.match(result.message, /^Deploy preview for PR #1 from 0123456/)
-    assert.deepEqual(filesOn(origin), ["index.html", "pr-preview/pr-1/assets/app.js", "pr-preview/pr-1/index.html"])
+    assert.deepEqual(filesOn(origin), [".nojekyll", "index.html", "pr-preview/pr-1/assets/app.js", "pr-preview/pr-1/index.html"])
     assert.equal(git(["log", "-1", "--format=%an", "gh-pages"], origin), "github-actions[bot]")
     // The temporary worktree is cleaned up.
     assert.equal(git(["worktree", "list"], checkout).split("\n").length, 1)
+  })
+
+  test("adds .nojekyll once, and keeps one the branch already has", async () => {
+    const { origin, checkout } = setupRepo()
+    await deployOrRemove(cfgFor(), { cwd: checkout })
+    const first = git(["log", "-1", "--format=%H", "gh-pages", "--", ".nojekyll"], origin)
+    assert.match(first, /^[0-9a-f]{40}$/)
+    await deployOrRemove(cfgFor({ pr: 2, dir: "pr-preview/pr-2" }), { cwd: checkout })
+    assert.equal(git(["log", "-1", "--format=%H", "gh-pages", "--", ".nojekyll"], origin), first)
+    assert.equal(git(["log", "--format=%H", "gh-pages", "--", ".nojekyll"], origin).split("\n").length, 1)
   })
 
   test("a redeploy replaces stale files, and an identical redeploy is a no-op", async () => {
@@ -204,7 +214,7 @@ describe("deployOrRemove", () => {
     writeFileSync(join(site, "index.html"), "<h1>v2</h1>\n")
     const second = await deployOrRemove(cfgFor({ sourceDir: site }), { cwd: checkout })
     assert.equal(second.changed, true)
-    assert.deepEqual(filesOn(origin), ["index.html", "pr-preview/pr-1/index.html"])
+    assert.deepEqual(filesOn(origin), [".nojekyll", "index.html", "pr-preview/pr-1/index.html"])
 
     const third = await deployOrRemove(cfgFor({ sourceDir: site }), { cwd: checkout })
     assert.equal(third.changed, false)
@@ -219,14 +229,14 @@ describe("deployOrRemove", () => {
     const result = await deployOrRemove(cfgFor({ action: "remove", pr: 1, dir: "pr-preview/pr-1" }), { cwd: checkout })
     assert.equal(result.changed, true)
     assert.equal(result.message, "Remove preview for PR #1")
-    assert.deepEqual(filesOn(origin), ["index.html", "pr-preview/pr-2/assets/app.js", "pr-preview/pr-2/index.html"])
+    assert.deepEqual(filesOn(origin), [".nojekyll", "index.html", "pr-preview/pr-2/assets/app.js", "pr-preview/pr-2/index.html"])
   })
 
   test("creates the preview branch when it does not exist yet", async () => {
     const { origin, checkout } = setupRepo({ withPagesBranch: false })
     const result = await deployOrRemove(cfgFor(), { cwd: checkout })
     assert.equal(result.changed, true)
-    assert.deepEqual(filesOn(origin), ["pr-preview/pr-1/assets/app.js", "pr-preview/pr-1/index.html"])
+    assert.deepEqual(filesOn(origin), [".nojekyll", "pr-preview/pr-1/assets/app.js", "pr-preview/pr-1/index.html"])
     // Only main and gh-pages exist locally; the temporary orphan branch is gone.
     assert.deepEqual(git(["branch", "--format=%(refname:short)"], checkout).split("\n"), ["main"])
   })
@@ -270,6 +280,7 @@ describe("deployOrRemove", () => {
     assert.equal(result.changed, true)
     assert.equal(result.attempts, 2)
     assert.deepEqual(filesOn(origin), [
+      ".nojekyll",
       "index.html",
       "pr-preview/pr-1/assets/app.js",
       "pr-preview/pr-1/index.html",
@@ -609,7 +620,7 @@ describe("run", () => {
       [201, {}],
     ])
     await run(runEnv({ EVENT_ACTION: "closed" }), [], { fetchImpl, cwd: checkout, log: () => {} })
-    assert.deepEqual(filesOn(origin), ["index.html"])
+    assert.deepEqual(filesOn(origin), [".nojekyll", "index.html"])
     assert.match(calls[1].body.body, /⚪ Removed/)
     assert.equal(calls[3].body.state, "inactive")
   })
