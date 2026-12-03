@@ -1,0 +1,1 @@
+button[aria-label=Copy\ code]{opacity:.7}button[aria-label=Copy\ code]:hover,button[aria-label=Copy\ code][data-copied=true]{opacity:1}
