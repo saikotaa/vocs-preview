@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process"
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -50,6 +50,41 @@ const resolveUmbrella = env => {
   return umbrella
 }
 
+const NOINDEX = '<meta name="robots" content="noindex">'
+
+// Previews are copies of pages that are still in review, served next to the
+// real site. Without this, search engines and AI crawlers can index them as
+// duplicates of the published docs. GitHub Pages can't send an X-Robots-Tag
+// header, so the tag goes into each page. An existing robots tag (Vocs adds
+// "index, follow" to production builds) is replaced rather than contradicted.
+export function addNoindex(html) {
+  if (/<meta\s[^>]*name\s*=\s*["']?robots["'\s>\/]/i.test(html)) {
+    return html.replace(/<meta\s[^>]*name\s*=\s*["']?robots["'\s>\/][^>]*>/gi, NOINDEX)
+  }
+  for (const tag of [/<head(\s[^>]*)?>/i, /<html(\s[^>]*)?>/i, /<!doctype[^>]*>/i]) {
+    const match = html.match(tag)
+    if (match) {
+      const at = match.index + match[0].length
+      return html.slice(0, at) + NOINDEX + html.slice(at)
+    }
+  }
+  return NOINDEX + html
+}
+
+// Adds the noindex tag to every HTML page under dir.
+export function markNoindex(dir) {
+  let count = 0
+  for (const name of readdirSync(dir, { recursive: true })) {
+    const file = join(dir, String(name))
+    if (!/\.html?$/i.test(file) || !statSync(file).isFile()) continue
+    const html = readFileSync(file, "utf8")
+    const marked = addNoindex(html)
+    if (marked !== html) writeFileSync(file, marked)
+    count++
+  }
+  return count
+}
+
 // What the composite action needs before it builds: whether this run deploys
 // or removes, and the BASE_PATH the Vocs build should use.
 export function resolveMode(env = process.env) {
@@ -90,6 +125,7 @@ export function resolveConfig(env = process.env, { requireSource = true } = {}) 
     url: action === "publish" ? siteUrl : `${siteUrl}${dir}/`,
     comment: env.INPUT_COMMENT !== "false",
     deployment: env.INPUT_DEPLOYMENT !== "false",
+    noindex: env.INPUT_NOINDEX !== "false",
     deploymentId: env.DEPLOYMENT_ID || "",
     environment: dir,
     repoUrl,
@@ -131,6 +167,7 @@ export async function deployOrRemove(cfg, { cwd = process.cwd(), maxAttempts = 5
       if (cfg.action === "deploy") {
         mkdirSync(target, { recursive: true })
         cpSync(cfg.sourceDir, target, { recursive: true })
+        if (cfg.noindex) markNoindex(target)
       }
     }
 

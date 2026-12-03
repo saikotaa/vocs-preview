@@ -15,7 +15,7 @@ The action is a composite action. Every step except the pnpm and Node.js setup r
 | 2 | Start | Deploy | Sets the comment to 🟡 Building. Creates a deployment and sets it to in progress. |
 | 3 | Set up | Deploy, publish | Installs pnpm and Node.js, then runs `pnpm install --frozen-lockfile`. |
 | 4 | Build | Deploy, publish | Runs `build-command`, then `verify-command` if you set one. |
-| 5 | Publish | Always | Deploy: copies the build to `gh-pages`, sets the comment to 🟢 Ready, and sets the deployment to success. Remove: deletes the folder, sets the comment to ⚪ Removed, and marks the deployments inactive. Publish: replaces the root of `gh-pages`, keeping `pr-preview/` and `CNAME`. |
+| 5 | Publish | Always | Deploy: copies the build to `gh-pages`, marks every page `noindex`, sets the comment to 🟢 Ready, and sets the deployment to success. Remove: deletes the folder, sets the comment to ⚪ Removed, and marks the deployments inactive. Publish: replaces the root of `gh-pages`, keeping `pr-preview/` and `CNAME`. |
 | 6 | Failed | Deploy, after a failed step | Sets the comment to 🔴 Failed and the deployment to failure. |
 
 ## The comment
@@ -44,6 +44,8 @@ Each pull request has its own environment because GitHub marks older deployments
 ## The preview branch
 
 The action checks out `gh-pages` in a temporary git worktree, replaces only `<umbrella-dir>/pr-<N>/`, and commits as `github-actions[bot]`. Other previews and the rest of the branch stay as they are. If the branch does not exist, the first deploy creates it. The first deploy also adds an empty `.nojekyll` file at the root of the branch, so GitHub Pages serves files whose names start with `_`.
+
+Before committing a preview, the action adds `<meta name="robots" content="noindex">` to every HTML page in it, replacing any robots tag the build wrote. GitHub Pages can't send an `X-Robots-Tag` header, and a `robots.txt` inside a sub-folder is ignored by crawlers, so the tag in each page is what keeps previews out of search and AI answers. Turn it off with `noindex: false`.
 
 ## Concurrent runs
 

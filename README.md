@@ -125,6 +125,7 @@ Previews from forks do not work: a `pull_request` run from a fork gets a read-on
 | `action` | `auto` | `deploy`, `remove`, `publish`, or `auto`. `auto` removes the preview when the PR closes, publishes the main site when there is no PR (such as a push to `main`), and deploys a preview otherwise. |
 | `comment` | `true` | Post and update one sticky PR comment with the preview link. |
 | `deployment` | `true` | Record a GitHub deployment for each PR, in an environment named `<umbrella-dir>/pr-<N>`. Needs `deployments: write`. Without that permission, the action logs a warning and carries on. |
+| `noindex` | `true` | Add `<meta name="robots" content="noindex">` to every page of a PR preview (replacing any robots tag the build wrote), so search engines and AI crawlers don't index previews as copies of your docs. The main site is never changed. |
 | `token` | `github.token` | Token for the build and the PR comment. It needs `pull-requests: write`. |
 
 ## Outputs

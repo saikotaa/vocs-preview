@@ -3,6 +3,10 @@ title: FAQ
 description: Answers to common questions about previewing and deploying Vocs docs with the saikotaa/vocs-preview GitHub Action.
 ---
 
+import { FaqJsonLd } from '../components/StructuredData'
+
+<FaqJsonLd />
+
 # FAQ
 
 ## How do I preview Vocs docs on pull requests?
@@ -64,6 +68,10 @@ export default defineConfig({
   basePath: process.env.BASE_PATH ?? '/',
 })
 ```
+
+## Will search engines index my previews?
+
+No. `saikotaa/vocs-preview` adds `<meta name="robots" content="noindex">` to every page of a PR preview, replacing the `index, follow` tag Vocs writes in production builds, so Google, Bing and AI crawlers don't list previews as copies of your docs. The main site is published unchanged. Set `noindex: false` to turn this off.
 
 ## How do I remove a preview?
 

@@ -7,6 +7,7 @@ import { after, before, describe, test } from "node:test"
 import { Worker } from "node:worker_threads"
 
 import {
+  addNoindex,
   commentBody,
   createDeployment,
   deactivateDeployments,
@@ -18,6 +19,8 @@ import {
   setDeploymentStatus,
   upsertComment,
 } from "../pr-preview.mjs"
+
+const NOINDEX = '<meta name="robots" content="noindex">'
 
 const WORKER_URL = new URL("./deploy-worker.mjs", import.meta.url)
 
@@ -124,6 +127,35 @@ describe("resolveMode", () => {
   })
 })
 
+describe("addNoindex", () => {
+  test("goes right after <head>, keeping its attributes", () => {
+    assert.equal(addNoindex('<html><head lang="en"><title>a</title></head>'), `<html><head lang="en">${NOINDEX}<title>a</title></head>`)
+  })
+
+  test("replaces existing robots tags instead of adding a contradicting one", () => {
+    assert.equal(
+      addNoindex(`<head><meta name="robots" content="index, follow"/><meta content="all" name='ROBOTS'></head>`),
+      `<head>${NOINDEX}${NOINDEX}</head>`,
+    )
+  })
+
+  test("leaves other meta tags alone", () => {
+    const html = '<head><meta name="robots-extra" content="x"><meta name="googlebot-news" content="y"></head>'
+    assert.equal(addNoindex(html), html.replace("<head>", `<head>${NOINDEX}`))
+  })
+
+  test("falls back to <html>, then the doctype, then the start of the file", () => {
+    assert.equal(addNoindex("<html><body></body></html>"), `<html>${NOINDEX}<body></body></html>`)
+    assert.equal(addNoindex("<!DOCTYPE html><p>x</p>"), `<!DOCTYPE html>${NOINDEX}<p>x</p>`)
+    assert.equal(addNoindex("<p>x</p>"), `${NOINDEX}<p>x</p>`)
+  })
+
+  test("is idempotent", () => {
+    const once = addNoindex("<head></head>")
+    assert.equal(addNoindex(once), once)
+  })
+})
+
 describe("resolveConfig", () => {
   const site = () => makeSite()
   const base = () => ({
@@ -141,6 +173,8 @@ describe("resolveConfig", () => {
     assert.equal(cfg.dir, "pr-preview/pr-42")
     assert.equal(cfg.url, "https://acme.github.io/docs/pr-preview/pr-42/")
     assert.equal(cfg.comment, true)
+    assert.equal(cfg.noindex, true)
+    assert.equal(resolveConfig({ ...base(), INPUT_NOINDEX: "false" }).noindex, false)
     assert.equal(cfg.apiUrl, "https://api.github.com")
   })
 
@@ -210,6 +244,36 @@ describe("deployOrRemove", () => {
     assert.equal(git(["log", "-1", "--format=%an", "gh-pages"], origin), "github-actions[bot]")
     // The temporary worktree is cleaned up.
     assert.equal(git(["worktree", "list"], checkout).split("\n").length, 1)
+  })
+
+  test("marks every preview page noindex, and leaves other files alone", async () => {
+    const { origin, checkout } = setupRepo()
+    const site = makeSite('<!doctype html><html><head><title>x</title></head><body>hi</body></html>\n')
+    mkdirSync(join(site, "guide"))
+    writeFileSync(join(site, "guide", "index.html"), '<html><head><meta name="robots" content="index, follow"></head></html>\n')
+    await deployOrRemove(cfgFor({ sourceDir: site }), { cwd: checkout })
+    assert.equal(
+      git(["show", "gh-pages:pr-preview/pr-1/index.html"], origin),
+      `<!doctype html><html><head>${NOINDEX}<title>x</title></head><body>hi</body></html>`,
+    )
+    assert.equal(git(["show", "gh-pages:pr-preview/pr-1/guide/index.html"], origin), `<html><head>${NOINDEX}</head></html>`)
+    assert.equal(git(["show", "gh-pages:pr-preview/pr-1/assets/app.js"], origin), "console.log('hi')")
+    // The source build is left as it was.
+    assert.match(readFileSync(join(site, "guide", "index.html"), "utf8"), /index, follow/)
+  })
+
+  test("noindex: false deploys the preview pages unchanged", async () => {
+    const { origin, checkout } = setupRepo()
+    await deployOrRemove(cfgFor({ noindex: false }), { cwd: checkout })
+    assert.equal(git(["show", "gh-pages:pr-preview/pr-1/index.html"], origin), "<h1>preview</h1>")
+  })
+
+  test("publish never adds noindex to the main site", async () => {
+    const { origin, checkout } = setupRepo()
+    const site = makeSite("<html><head></head></html>\n")
+    const publish = { ...cfgFor({ sourceDir: site }), action: "publish", dir: ".", pr: null }
+    await deployOrRemove(publish, { cwd: checkout })
+    assert.equal(git(["show", "gh-pages:index.html"], origin), "<html><head></head></html>")
   })
 
   test("adds .nojekyll once, and keeps one the branch already has", async () => {
@@ -368,7 +432,7 @@ describe("deployOrRemove", () => {
     const files = filesOn(origin)
     for (const pr of prs) {
       assert.ok(files.includes(`pr-preview/pr-${pr}/index.html`), `PR ${pr} is on gh-pages`)
-      assert.equal(git(["show", `gh-pages:pr-preview/pr-${pr}/index.html`], origin), `<h1>${pr}</h1>`)
+      assert.equal(git(["show", `gh-pages:pr-preview/pr-${pr}/index.html`], origin), `${NOINDEX}<h1>${pr}</h1>`)
     }
     assert.equal(git(["rev-list", "--count", "gh-pages"], origin), String(prs.length + 1))
   })

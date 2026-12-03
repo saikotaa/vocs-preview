@@ -57,6 +57,12 @@ export default defineConfig({
   sitemap: { include: (path: string) => path !== '/404' },
   markdown: {
     output: {
+      // The JSON-LD components render nothing in the .md exports and llms.txt.
+      components: ['SoftwareApplicationJsonLd', 'FaqJsonLd'].map((name) => ({
+        module: './docs/components/StructuredData',
+        export: name,
+        render: () => [],
+      })),
       transform: ({ index, pages }) => ({
         index: absolutizeLinks(index),
         pages: Object.fromEntries(Object.entries(pages).map(([route, body]) => [route, absolutizeLinks(body)])),

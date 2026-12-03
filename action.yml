@@ -56,6 +56,10 @@ inputs:
     description: Record a GitHub deployment per PR so the PR shows a View deployment button (needs deployments write).
     required: false
     default: 'true'
+  noindex:
+    description: Add a robots noindex tag to every page of a PR preview, so search engines and AI crawlers don't index previews as copies of the published docs. The main site is never changed.
+    required: false
+    default: 'true'
   token:
     description: GitHub token for the build, the PR comment (pull-requests write) and the deployment (deployments write).
     required: false
@@ -154,6 +158,7 @@ runs:
         INPUT_UMBRELLA_DIR: ${{ inputs.umbrella-dir }}
         INPUT_COMMENT: ${{ inputs.comment }}
         INPUT_DEPLOYMENT: ${{ inputs.deployment }}
+        INPUT_NOINDEX: ${{ inputs.noindex }}
         GITHUB_TOKEN: ${{ inputs.token }}
         PR_NUMBER: ${{ github.event.pull_request.number }}
         PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
