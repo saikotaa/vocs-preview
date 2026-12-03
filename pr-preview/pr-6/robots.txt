@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://saikotaa.github.io/vocs-preview/pr-preview/pr-6/sitemap.xml
