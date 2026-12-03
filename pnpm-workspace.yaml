@@ -1,0 +1,4 @@
+# Vocs pulls in toml 3 through remark-mdx-frontmatter, which has known
+# vulnerabilities. Remove this once Vocs uses a version that doesn't.
+overrides:
+  remark-mdx-frontmatter>toml: ^5.0.1
