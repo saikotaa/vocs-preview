@@ -25,7 +25,7 @@ const head = new Function(
   `const site = ${JSON.stringify(site)};
 const route = !path || path === '/' ? '/' : path.replace(/\\/$/, '');
 const url = route === '/' ? site + '/' : site + route;
-return { canonical: url, meta: { ogUrl: url, googleSiteVerification: 'jG6FsvpSwkxFGPRWJJd4m5c_EvaKV4tgNwO7c9gAItU', 'msvalidate.01': '844C45EBBCA5768A3CA2DA1246309477' } };`,
+return { canonical: url, meta: { ogUrl: url, googleSiteVerification: 'sbcNc8ikfev72VKiEYOW4p9uE0OyQofp7a8YqQItR9k', 'msvalidate.01': '844C45EBBCA5768A3CA2DA1246309477' } };`,
 ) as (path: string) => { canonical: string; meta: { ogUrl: string; googleSiteVerification: string; 'msvalidate.01': string } }
 
 export default defineConfig({
