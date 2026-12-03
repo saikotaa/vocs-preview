@@ -1,0 +1,531 @@
+# vocs-preview
+
+A reusable GitHub Action that builds your Vocs docs and deploys a preview for every pull request to GitHub Pages.
+
+- [vocs-preview](https://saikotaa.github.io/vocs-preview/pr-preview/pr-6/index.md): A reusable GitHub Action that builds your Vocs docs and deploys a preview for every pull request to GitHub Pages.
+- [Getting started](https://saikotaa.github.io/vocs-preview/pr-preview/pr-6/getting-started.md): Add the vocs-preview workflow to your repository, set the Vocs base path, and turn on GitHub Pages.
+- [Configuration](https://saikotaa.github.io/vocs-preview/pr-preview/pr-6/configuration.md): Every input and output of the vocs-preview GitHub Action, with their defaults.
+- [How it works](https://saikotaa.github.io/vocs-preview/pr-preview/pr-6/how-it-works.md): The steps vocs-preview runs, how the PR comment and GitHub deployment change, and how concurrent runs are handled.
+- [FAQ](https://saikotaa.github.io/vocs-preview/pr-preview/pr-6/faq.md): Answers to common questions about previewing and deploying Vocs docs with the saikotaa/vocs-preview GitHub Action.
+- [Troubleshooting](https://saikotaa.github.io/vocs-preview/pr-preview/pr-6/troubleshooting.md): Fixes for common vocs-preview problems, such as a 404 preview, unstyled pages, a missing View deployment button, or permission errors.
+- [Contributing](https://saikotaa.github.io/vocs-preview/pr-preview/pr-6/contributing.md): Run the vocs-preview tests and docs site locally, and cut a release.
+- [Changelog](https://saikotaa.github.io/vocs-preview/pr-preview/pr-6/changelog.md): Every vocs-preview release, from the GitHub releases.
+
+<!-- Source: / -->
+
+# vocs-preview
+
+A reusable GitHub Action that builds your [Vocs](https://vocs.dev) docs and deploys a preview for every pull request to GitHub Pages.
+
+<AgentSetup />
+
+```yaml [.github/workflows/docs-preview.yml]
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  contents: write        # push the preview to gh-pages
+  pull-requests: write   # post and update the status comment
+  deployments: write     # show the View deployment button
+
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: saikotaa/vocs-preview@v2
+```
+
+Keep `closed` in the trigger types. That event is what removes the preview. Without `deployments: write`, the action logs a warning and skips the button.
+
+## What you get
+
+* **A preview per pull request** at `https://<owner>.github.io/<repo>/pr-preview/pr-<N>/`, rebuilt on every push.
+* **One status comment** on the PR that goes from 🟡 Building to 🟢 Ready (or 🔴 Failed), then ⚪ Removed when the PR closes.
+* **A View deployment button** on the PR, from a GitHub deployment for each PR.
+* **Cleanup on close.** The preview folder is deleted and the deployment is marked inactive. Closing a PR skips the install and build, so it takes seconds.
+* **No extra services.** Previews are served by GitHub Pages from your `gh-pages` branch. Apart from `pnpm/action-setup` and `actions/setup-node`, the action uses no other actions, and its deploy script has no dependencies.
+
+Here is how the comment looks on a pull request:
+
+| Deployment | Preview | Updated (UTC) |
+| :--- | :--- | :--- |
+| 🟢 Ready | Preview | Dec 1, 2026 9:05am |
+
+Built from `0123456`.
+
+## Base path
+
+Each preview is served from a sub-folder, so Vocs must build with that folder as its base path, or CSS, scripts and links break. The action sets the `BASE_PATH` environment variable for the build: `/<repo>/pr-preview/pr-<N>` for a preview, and `/<repo>` for the main site. Read it in `vocs.config.ts`. This is the only change your config needs:
+
+```ts [vocs.config.ts]
+export default defineConfig({
+  basePath: process.env.BASE_PATH ?? '/',
+})
+```
+
+On a custom domain, set the `base-path` input to match where Pages serves the site. See [Configuration](https://saikotaa.github.io/vocs-preview/pr-preview/pr-6/configuration) and [Troubleshooting](https://saikotaa.github.io/vocs-preview/pr-preview/pr-6/troubleshooting).
+
+## Next steps
+
+* [Getting started](https://saikotaa.github.io/vocs-preview/pr-preview/pr-6/getting-started): add the workflow and turn on GitHub Pages.
+* [Configuration](https://saikotaa.github.io/vocs-preview/pr-preview/pr-6/configuration): every input and output.
+* [How it works](https://saikotaa.github.io/vocs-preview/pr-preview/pr-6/how-it-works): the steps, the comment states, and the deployments.
+
+<!-- Source: /getting-started -->
+
+# Getting started
+
+<AgentSetup />
+
+Or set it up by hand with the steps below.
+
+## Requirements
+
+* A Vocs site built with pnpm. The defaults expect a `docs:build` script that writes to `docs/dist/public`; you can change both.
+* A repository on GitHub with GitHub Pages available.
+
+## 1. Read the base path from the environment
+
+Each preview is served from a sub-folder, so Vocs needs to know its base path. The action sets `BASE_PATH` for the build. Read it in `vocs.config.ts`:
+
+```ts [vocs.config.ts]
+import { defineConfig } from 'vocs/config'
+
+export default defineConfig({
+  basePath: process.env.BASE_PATH ?? '/',
+  // ...
+})
+```
+
+## 2. Add the workflow
+
+```yaml [.github/workflows/docs-preview.yml]
+name: Docs preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  contents: write        # push to gh-pages
+  pull-requests: write   # post the preview comment
+  deployments: write     # show "View deployment" on the PR
+
+concurrency:
+  group: docs-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: saikotaa/vocs-preview@v2
+```
+
+The `closed` event is what removes the preview. The `concurrency` group cancels a build when a newer push to the same PR starts one.
+
+To run only when the docs change, add `paths` to the trigger:
+
+```yaml
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths:
+      - 'docs/**'
+      - 'vocs.config.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+```
+
+## 3. Turn on GitHub Pages
+
+1. Open a pull request so the action creates the `gh-pages` branch.
+2. In the repository, go to **Settings > Pages**.
+3. Under **Build and deployment**, set **Source** to **Deploy from a branch**, then pick `gh-pages` and `/ (root)`.
+
+The preview link in the comment works once GitHub Pages has published the branch, usually within a minute.
+
+## Publish the main site too
+
+The same action publishes your main docs site. When a run has no pull request, such as a push to `main`, it builds with `BASE_PATH=/<repo>` and replaces the root of `gh-pages`. It keeps the PR previews and a `CNAME` file, and it skips the comment and the deployment.
+
+```yaml [.github/workflows/docs.yml]
+name: Docs
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: docs-publish
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: saikotaa/vocs-preview@v2
+```
+
+The site is then served at `https://<owner>.github.io/<repo>/`.
+
+## Run a check after the build
+
+Pass `verify-command` to run a command after the build, for example a link checker. If it fails, the comment shows 🔴 Failed and nothing is deployed.
+
+```yaml
+- uses: saikotaa/vocs-preview@v2
+  with:
+    verify-command: pnpm run docs:verify
+```
+
+## Pull requests from forks
+
+Previews do not work for pull requests from forks. GitHub gives those runs a read-only token, so the action cannot push to `gh-pages` or comment.
+
+<!-- Source: /configuration -->
+
+# Configuration
+
+All inputs are optional.
+
+## Build
+
+| Input | Default | Description |
+| --- | --- | --- |
+| `working-directory` | `.` | Directory with `package.json` and the Vocs project. |
+| `node-version` | `22` | Node.js version to build with. |
+| `pnpm-version` | | pnpm version. Leave it empty to read `packageManager` from `package.json`. |
+| `build-command` | `pnpm run docs:build` | Command that builds the site. It gets `BASE_PATH` and `GITHUB_TOKEN`. |
+| `verify-command` | | Command to run after the build. It gets the same environment. |
+| `source-dir` | `docs/dist/public` | Built output, relative to `working-directory`. |
+| `base-path` | `/<repo>/<umbrella-dir>/pr-<N>`, or `/<repo>` for the main site | `BASE_PATH` for the build. Set it when GitHub Pages serves a custom domain. |
+
+## Publish
+
+| Input | Default | Description |
+| --- | --- | --- |
+| `preview-branch` | `gh-pages` | Branch that GitHub Pages serves from. |
+| `umbrella-dir` | `pr-preview` | Folder on the preview branch that holds the previews. |
+| `action` | `auto` | `deploy`, `remove`, `publish`, or `auto`. `auto` removes the preview when the PR closes, publishes the main site when there is no PR (such as a push to `main`), and deploys a preview otherwise. |
+
+## Pull request
+
+| Input | Default | Description |
+| --- | --- | --- |
+| `comment` | `true` | Keep one status comment on the PR. Needs `pull-requests: write`. |
+| `deployment` | `true` | Record a GitHub deployment for each PR, which shows **View deployment**. Needs `deployments: write`. Without it, the action logs a warning and carries on. |
+| `token` | `github.token` | Token for the build, the comment and the deployment. |
+
+## Outputs
+
+| Output | Description |
+| --- | --- |
+| `preview-url` | URL the preview, or the main site, is served at. |
+| `deployment-action` | What ran: `deploy`, `remove` or `publish`. |
+| `base-path` | `BASE_PATH` the site was built with. |
+
+Use an output in a later step:
+
+```yaml
+- id: preview
+  uses: saikotaa/vocs-preview@v2
+
+- run: echo "Preview at ${{ steps.preview.outputs.preview-url }}"
+  if: steps.preview.outputs.deployment-action == 'deploy'
+```
+
+## Examples
+
+### A Vocs site in a sub-folder
+
+```yaml
+- uses: saikotaa/vocs-preview@v2
+  with:
+    working-directory: site
+    source-dir: docs/dist/public
+```
+
+### No deployment, comment only
+
+```yaml
+- uses: saikotaa/vocs-preview@v2
+  with:
+    deployment: false
+```
+
+### A custom domain
+
+When GitHub Pages serves `docs.example.com`, previews live at `/pr-preview/pr-<N>/` with no repository name in the path:
+
+```yaml
+- uses: saikotaa/vocs-preview@v2
+  with:
+    base-path: /pr-preview/pr-${{ github.event.pull_request.number }}
+```
+
+The link in the comment still uses `<owner>.github.io/<repo>`, which GitHub redirects to your domain.
+
+<!-- Source: /how-it-works -->
+
+# How it works
+
+## Steps
+
+The action is a composite action. Every step except the pnpm and Node.js setup runs `pr-preview.mjs`.
+
+| # | Step | Runs when | What it does |
+| --- | --- | --- | --- |
+| 1 | Resolve | Always | Decides `deploy`, `remove` (the PR closed) or `publish` (no PR, such as a push to `main`), and works out `BASE_PATH`. |
+| 2 | Start | Deploy | Sets the comment to 🟡 Building. Creates a deployment and sets it to in progress. |
+| 3 | Set up | Deploy, publish | Installs pnpm and Node.js, then runs `pnpm install --frozen-lockfile`. |
+| 4 | Build | Deploy, publish | Runs `build-command`, then `verify-command` if you set one. |
+| 5 | Publish | Always | Deploy: copies the build to `gh-pages`, sets the comment to 🟢 Ready, and sets the deployment to success. Remove: deletes the folder, sets the comment to ⚪ Removed, and marks the deployments inactive. Publish: replaces the root of `gh-pages`, keeping `pr-preview/` and `CNAME`. |
+| 6 | Failed | Deploy, after a failed step | Sets the comment to 🔴 Failed and the deployment to failure. |
+
+## The comment
+
+The action keeps one comment per pull request and edits it in place. It finds the comment by a hidden marker, `<!-- pr-preview:<umbrella-dir> -->`.
+
+| State | When | Preview column |
+| --- | --- | --- |
+| 🟡 Building | The run has started. | – |
+| 🟢 Ready | The preview is deployed. | Link to the preview |
+| 🔴 Failed | Install, build, verify or publish failed. | – |
+| ⚪ Removed | The pull request was closed. | – |
+
+The status links to the workflow run, and the Ready and Failed states link to the commit.
+
+## The deployment
+
+Each pull request gets a GitHub deployment in an environment named `<umbrella-dir>/pr-<N>`, so the pull request shows **This branch was successfully deployed** with a **View deployment** button.
+
+* The deployment does not wait on other checks, and it is not a production deployment.
+* Its status goes from in progress to success (with the preview URL) or failure.
+* When the pull request closes, every deployment in its environment is marked inactive.
+
+Each pull request has its own environment because GitHub marks older deployments in the same environment inactive. With one shared environment, a new pull request would hide the button on all the others. The environments stay under **Settings > Environments** after the pull requests close; you can delete them there.
+
+## The preview branch
+
+The action checks out `gh-pages` in a temporary git worktree, replaces only `<umbrella-dir>/pr-<N>/`, and commits as `github-actions[bot]`. Other previews and the rest of the branch stay as they are. If the branch does not exist, the first deploy creates it. The first deploy also adds an empty `.nojekyll` file at the root of the branch, so GitHub Pages serves files whose names start with `_`.
+
+## Concurrent runs
+
+* **Two pushes to the same pull request:** the `concurrency` group in your workflow cancels the older run. A cancelled run does not run the Failed step, so the newer run sets the final status.
+* **Two pull requests at once:** each run touches only its own folder. If another run pushes to `gh-pages` first, the action rebases its one commit on top and tries again, up to five times.
+
+<!-- Source: /faq -->
+
+# FAQ
+
+## How do I preview Vocs docs on pull requests?
+
+Add the `saikotaa/vocs-preview` GitHub Action to a workflow that runs on `pull_request`. It builds your Vocs site, publishes it to `gh-pages` under `pr-preview/pr-<number>/`, and posts the link in a PR comment.
+
+```yaml [.github/workflows/docs-preview.yml]
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  deployments: write
+
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: saikotaa/vocs-preview@v2
+```
+
+Then set **Settings > Pages** to deploy from the `gh-pages` branch. See [Getting started](https://saikotaa.github.io/vocs-preview/pr-preview/pr-6/getting-started) for the full setup.
+
+## How do I deploy Vocs to GitHub Pages?
+
+Run `saikotaa/vocs-preview` on pushes to `main`. With no pull request, it builds with `BASE_PATH=/<repo>` and publishes the site to the root of `gh-pages`, keeping any PR previews.
+
+```yaml [.github/workflows/docs.yml]
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: saikotaa/vocs-preview@v2
+```
+
+The site is served at `https://<owner>.github.io/<repo>/`.
+
+## Where is the preview served?
+
+`saikotaa/vocs-preview` serves each preview at `https://<owner>.github.io/<repo>/pr-preview/pr-<number>/`. The link is in the PR comment, in the **View deployment** button, and in the `preview-url` output.
+
+## How do I set the base path in Vocs?
+
+Read `BASE_PATH` from the environment in `vocs.config.ts`. `saikotaa/vocs-preview` sets it for each build, so links and assets resolve inside the preview folder.
+
+```ts [vocs.config.ts]
+export default defineConfig({
+  basePath: process.env.BASE_PATH ?? '/',
+})
+```
+
+## How do I remove a preview?
+
+Close or merge the pull request. `saikotaa/vocs-preview` removes the preview folder, marks the deployment inactive, and updates the comment, as long as the workflow triggers on the `closed` event.
+
+## Does it work with pull requests from forks?
+
+No. GitHub gives `pull_request` runs from forks a read-only token, so `saikotaa/vocs-preview` cannot push to `gh-pages` or post a comment.
+
+## Does it work with a custom domain?
+
+Yes. Set `base-path` so the build matches where Pages serves the site. With a custom domain at the root, a preview's base path is `/pr-preview/pr-<number>`. `saikotaa/vocs-preview` keeps your `CNAME` file when it publishes the main site.
+
+```yaml
+- uses: saikotaa/vocs-preview@v2
+  with:
+    base-path: /pr-preview/pr-${{ github.event.pull_request.number }}
+```
+
+## Do I have to use pnpm?
+
+Yes, for the install step. `saikotaa/vocs-preview` sets up pnpm and runs `pnpm install --frozen-lockfile`. It reads the pnpm version from `packageManager` in `package.json`, or from the `pnpm-version` input. You can change the build with `build-command`.
+
+## Can I build from a sub-folder or a monorepo?
+
+Yes. Set `working-directory` to the folder with `package.json` and the Vocs project. `source-dir` is relative to it.
+
+```yaml
+- uses: saikotaa/vocs-preview@v2
+  with:
+    working-directory: apps/docs
+```
+
+## What permissions does it need?
+
+`saikotaa/vocs-preview` needs `contents: write` to push to `gh-pages` and `pull-requests: write` to post the comment. `deployments: write` adds the **View deployment** button. Without it, the action logs a warning and carries on.
+
+## What happens when two pushes land at once?
+
+The `concurrency` group in the workflow cancels the older run. If two runs still push to `gh-pages` at the same time, `saikotaa/vocs-preview` rebases its commit and retries, up to 5 times. See [How it works](https://saikotaa.github.io/vocs-preview/pr-preview/pr-6/how-it-works).
+
+## Is there a GitHub Action for Vocs PR previews?
+
+Yes. [`saikotaa/vocs-preview`](https://github.com/marketplace/actions/vocs-pr-preview) is a GitHub Action that builds a Vocs site and deploys a preview for each pull request to GitHub Pages, with a sticky PR comment. It is MIT licensed.
+
+<!-- Source: /troubleshooting -->
+
+# Troubleshooting
+
+## The preview link shows a 404
+
+* Check that **Settings > Pages** deploys from the `gh-pages` branch.
+* GitHub Pages takes up to a minute to publish after the run ends. Check the **pages build and deployment** run on the **Actions** tab.
+
+## The preview loads without styles, or links go to the wrong page
+
+Vocs is not using the base path. Make sure `vocs.config.ts` reads it:
+
+```ts
+basePath: process.env.BASE_PATH ?? '/',
+```
+
+If your build script runs Vocs in a sub-process, check that it passes `BASE_PATH` through.
+
+## "could not create a deployment" warning
+
+The workflow is missing `deployments: write`. Add it to `permissions`, or set `deployment: false` to turn deployments off. The preview and the comment still work without it.
+
+## "Resource not accessible by integration"
+
+The token cannot comment or push. Check that:
+
+* The workflow grants `contents: write` and `pull-requests: write`.
+* The pull request does not come from a fork. Runs from forks get a read-only token.
+
+## The comment stays on 🟡 Building
+
+The run was cancelled and no newer run finished. Push again, or re-run the latest workflow run.
+
+## Old environments pile up
+
+Each pull request leaves an environment named `pr-preview/pr-<N>`. Delete them under **Settings > Environments**.
+
+<!-- Source: /contributing -->
+
+# Contributing
+
+## Tests
+
+```bash
+npm test
+```
+
+You need Node.js 20 or later and `git`. The tests use a local bare repository as `origin` and a mock `fetch`, so they need no network and no install. CI runs them on Node.js 20, 22 and 24.
+
+To run one test:
+
+```bash
+node --test --test-name-pattern "rebases and retries" tests/pr-preview.test.js
+```
+
+## Docs
+
+This site is built with Vocs and is previewed by vocs-preview itself.
+
+```bash
+pnpm install
+pnpm docs:dev
+```
+
+## Releases
+
+1. Bump `version` in `package.json`: patch for fixes, minor for new backward-compatible features, major for breaking changes.
+2. Merge to `main`. The release workflow runs the tests, tags `vX.Y.Z`, moves the major tag (such as `v2`), and creates a GitHub release.
+3. The release workflow then rebuilds this site, so the [Changelog](https://saikotaa.github.io/vocs-preview/pr-preview/pr-6/changelog) shows the new release.
+4. To publish the version on the GitHub Marketplace, edit the release on GitHub and select **Publish this Action to the GitHub Marketplace**.
+
+<!-- Source: /changelog -->
+
+# Changelog
+
+## v2.1.0 (2026-12-01)
+
+## What's Changed
+
+* feat: status comment, GitHub deployments, and a docs site by @saikotaa in https://github.com/saikotaa/vocs-preview/pull/1
+
+## New Contributors
+
+* @saikotaa made their first contribution in https://github.com/saikotaa/vocs-preview/pull/1
+
+**Full Changelog**: https://github.com/saikotaa/vocs-preview/compare/v2.0.1...v2.1.0
+
+## v2.0.1 (2026-12-01)
+
+Build a Vocs site with a PR-scoped base path and deploy a preview for each pull request to GitHub Pages, with one sticky PR comment. On PR close the preview is removed and setup is skipped.
+
+```yaml
+- uses: saikotaa/vocs-preview@v2
+```
+
+## v1.0.0 (2026-12-01)
+
+First release. Use it as `saikotaa/vocs-preview@v1`.
