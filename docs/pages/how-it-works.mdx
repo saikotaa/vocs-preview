@@ -48,4 +48,8 @@ The action checks out `gh-pages` in a temporary git worktree, replaces only `<um
 ## Concurrent runs
 
 - **Two pushes to the same pull request:** the `concurrency` group in your workflow cancels the older run. A cancelled run does not run the Failed step, so the newer run sets the final status.
-- **Two pull requests at once:** each run touches only its own folder. If another run pushes to `gh-pages` first, the action rebases its one commit on top and tries again, up to five times.
+- **Two pull requests at once:** each run touches only its own folder. If another run pushes to `gh-pages` first, the push is rejected, so the action fetches the branch, rebases its one commit on top, and tries again, up to five times with a growing wait. The runs touch different folders, so the rebase doesn't conflict.
+
+## Pull requests from forks
+
+GitHub gives a `pull_request` run from a fork a read-only token, so the action can't push to `gh-pages` or comment. With `action: auto`, it skips the deploy and the comment, logs a notice, and still installs, builds and runs `verify-command`. The PR gets a build check without a preview. The action does not use `pull_request_target`, which would build untrusted code with a write token.

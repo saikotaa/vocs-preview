@@ -45,7 +45,7 @@ inputs:
     required: false
     default: ''
   action:
-    description: deploy, remove, publish, or auto. auto removes on pull_request closed, publishes the main site when there is no pull request, and deploys otherwise.
+    description: deploy, remove, publish, or auto. auto removes on pull_request closed, publishes the main site when there is no pull request, skips the deploy for a pull request from a fork (it still builds), and deploys otherwise.
     required: false
     default: auto
   comment:
@@ -66,7 +66,7 @@ outputs:
     description: URL the preview is served at.
     value: ${{ steps.publish.outputs.preview-url }}
   deployment-action:
-    description: What ran, deploy, remove or publish.
+    description: What ran, deploy, remove or publish. Empty when a fork PR skipped the deploy.
     value: ${{ steps.publish.outputs.deployment-action }}
   base-path:
     description: BASE_PATH the site was built with.
@@ -85,6 +85,7 @@ runs:
         INPUT_BASE_PATH: ${{ inputs.base-path }}
         EVENT_ACTION: ${{ github.event.action }}
         PR_NUMBER: ${{ github.event.pull_request.number }}
+        PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
 
     - id: start
       name: Mark the preview as building
@@ -144,6 +145,7 @@ runs:
 
     - id: publish
       name: Publish the site or preview and update the PR
+      if: steps.mode.outputs.action != 'skip'
       shell: bash
       run: node "$GITHUB_ACTION_PATH/pr-preview.mjs"
       env:

@@ -107,7 +107,7 @@ The preview is served at `https://<owner>.github.io/<repo>/pr-preview/pr-<number
 1. In the repository settings, under **Pages**, set the source to **Deploy from a branch** and pick `gh-pages`. The action creates the branch on the first deploy if it does not exist.
 2. Keep the `permissions` block from the example above, or allow read and write permissions under **Actions > General > Workflow permissions**.
 
-Previews from forks do not work: a `pull_request` run from a fork gets a read-only token and cannot push.
+Pull requests from forks get no preview. GitHub gives a `pull_request` run from a fork a read-only token, so the action can't push to `gh-pages` or comment. It skips the deploy with a notice in the log and still builds the site, so the PR gets a build check. It does not use `pull_request_target`, which would run untrusted fork code with a write token.
 
 ## Inputs
 
@@ -122,7 +122,7 @@ Previews from forks do not work: a `pull_request` run from a fork gets a read-on
 | `preview-branch` | `gh-pages` | Branch that GitHub Pages serves from. |
 | `umbrella-dir` | `pr-preview` | Folder on the preview branch that holds the PR previews. |
 | `base-path` | `/<repo>/<umbrella-dir>/pr-<N>`, or `/<repo>` for the main site | `BASE_PATH` for the build. Set it when you serve Pages from a custom domain. |
-| `action` | `auto` | `deploy`, `remove`, `publish`, or `auto`. `auto` removes the preview when the PR closes, publishes the main site when there is no PR (such as a push to `main`), and deploys a preview otherwise. |
+| `action` | `auto` | `deploy`, `remove`, `publish`, or `auto`. `auto` removes the preview when the PR closes, publishes the main site when there is no PR (such as a push to `main`), skips the deploy for a PR from a fork (it still builds), and deploys a preview otherwise. |
 | `comment` | `true` | Post and update one sticky PR comment with the preview link. |
 | `deployment` | `true` | Record a GitHub deployment for each PR, in an environment named `<umbrella-dir>/pr-<N>`. Needs `deployments: write`. Without that permission, the action logs a warning and carries on. |
 | `token` | `github.token` | Token for the build and the PR comment. It needs `pull-requests: write`. |
@@ -138,7 +138,7 @@ Previews from forks do not work: a `pull_request` run from a fork gets a read-on
 ## How it works
 
 - It checks out the preview branch in a temporary git worktree, replaces only `<umbrella-dir>/pr-<number>/`, and commits as `github-actions[bot]`. Other PRs' previews and the rest of the branch stay as they are.
-- If another run pushes to the preview branch first, it fetches, rebases its one commit on top, and tries again (up to 5 attempts).
+- If another run pushes to the preview branch first, the push is rejected. The action fetches the branch, rebases its one commit on top, and tries again, up to 5 attempts with a growing wait. Each run changes only its own folder, so the rebase doesn't conflict.
 - The PR comment is found by a hidden marker, so each PR has one comment that is edited in place:
 
   | Deployment | Preview | Updated (UTC) |

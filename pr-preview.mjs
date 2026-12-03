@@ -52,6 +52,12 @@ const resolveUmbrella = env => {
 
 // What the composite action needs before it builds: whether this run deploys
 // or removes, and the BASE_PATH the Vocs build should use.
+// A pull_request run from a fork gets a read-only token, so it can't push to
+// the preview branch or comment. With action auto, skip the deploy instead of
+// failing; the site still builds, so the PR gets a build check.
+export const isForkPr = env =>
+  Boolean(env.PR_NUMBER && env.PR_HEAD_REPO && env.GITHUB_REPOSITORY && env.PR_HEAD_REPO !== env.GITHUB_REPOSITORY)
+
 export function resolveMode(env = process.env) {
   const action = resolveAction(env)
   const umbrella = resolveUmbrella(env)
@@ -59,6 +65,7 @@ export function resolveMode(env = process.env) {
   if (action === "publish") return { action, basePath: env.INPUT_BASE_PATH || `/${repo}` }
   const pr = resolvePr(env)
   const basePath = env.INPUT_BASE_PATH || `/${repo}/${umbrella}/pr-${pr}`
+  if ((env.INPUT_ACTION || "auto") === "auto" && isForkPr(env)) return { action: "skip", basePath }
   return { action, basePath }
 }
 
@@ -332,6 +339,9 @@ export async function run(env = process.env, argv = process.argv.slice(2), { fet
   if (command === "mode") {
     const { action, basePath } = resolveMode(env)
     writeOutputs(env, `action=${action}\nbase-path=${basePath}\n`)
+    if (action === "skip") {
+      log(`::notice::No preview for PR #${env.PR_NUMBER}: it comes from the fork ${env.PR_HEAD_REPO}, and GitHub gives fork PRs a read-only token. The site is still built and checked.`)
+    }
     return
   }
 
