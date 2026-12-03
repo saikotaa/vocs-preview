@@ -15,18 +15,34 @@ const absolutizeLinks = (markdown: string) =>
     .map((part, i) => (i % 2 === 1 ? part : part.replace(/\]\(\/(?!\/)/g, `](${site}/`)))
     .join('')
 
+// Cloudflare Web Analytics, on the published site only. CI sets BASE_PATH to
+// exactly this value for the main site, so PR previews and local builds, which
+// share or lack the hostname, don't add to the numbers. Vocs renders its head
+// twice per page; `async` lets React keep a single copy of the script.
+const analytics =
+  process.env.BASE_PATH === '/vocs-preview'
+    ? [
+        {
+          type: 'module' as const,
+          async: true,
+          src: 'https://static.cloudflareinsights.com/beacon.min.js',
+          'data-cf-beacon': JSON.stringify({ token: '3888f61c631f4bd8babc2ab27ea9d942' }),
+        },
+      ]
+    : []
+
 // Canonical URL, og:url, and the Google Search Console and Bing Webmaster
 // Tools verification tags for each page. Vocs serializes config functions and
-// runs them elsewhere, so the function can't close over `site`; it is embedded
-// in the function body instead.
+// runs them elsewhere, so the function can't close over `site` or `analytics`;
+// they are embedded in the function body instead.
 // eslint-disable-next-line no-new-func
 const head = new Function(
   'path',
   `const site = ${JSON.stringify(site)};
 const route = !path || path === '/' ? '/' : path.replace(/\\/$/, '');
 const url = route === '/' ? site + '/' : site + route;
-return { canonical: url, meta: { ogUrl: url, googleSiteVerification: 'sbcNc8ikfev72VKiEYOW4p9uE0OyQofp7a8YqQItR9k', 'msvalidate.01': '844C45EBBCA5768A3CA2DA1246309477' } };`,
-) as (path: string) => { canonical: string; meta: { ogUrl: string; googleSiteVerification: string; 'msvalidate.01': string } }
+return { canonical: url, meta: { ogUrl: url, googleSiteVerification: 'sbcNc8ikfev72VKiEYOW4p9uE0OyQofp7a8YqQItR9k', 'msvalidate.01': '844C45EBBCA5768A3CA2DA1246309477' }, script: ${JSON.stringify(analytics)} };`,
+) as (path: string) => { canonical: string; meta: { ogUrl: string; googleSiteVerification: string; 'msvalidate.01': string }; script: typeof analytics }
 
 export default defineConfig({
   title: 'vocs-preview',
